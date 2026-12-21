@@ -136,7 +136,7 @@ export const sendOrderToCourierLogic = async (orderId) => {
     return serializeOrder(updated);
 };
 
-// ADMIN: Search and return one page of orders plus list metadata.
+/// ADMIN: Search and filter orders, one page at a time
 export const filterOrdersLogic = async ({
     status = "",
     city = "",
@@ -145,150 +145,118 @@ export const filterOrdersLogic = async ({
     page: requestedPage,
     limit: requestedLimit,
 } = {}) => {
-    if ([status, city, postalCode, search].some((value) => typeof value !== "string")) {
-        const error = new Error("Search and filter values must be strings");
-        error.statusCode = 400;
-        throw error;
+    // 1. Check the inputs. We look for the first problem and throw once at the end.
+    let problem = "";
+
+    // Text values must be strings (blocks tricks like ?status[$ne]=x) and not too long
+    const maxLength = { status: 20, city: 100, postalCode: 30, search: 100 };
+    const text = {};
+    for (const [name, value] of Object.entries({ status, city, postalCode, search })) {
+        if (typeof value !== "string") {
+            problem = "Search and filter values must be strings";
+            break;
+        }
+        if (value.trim().length > maxLength[name]) {
+            problem = "Search and filter values are too long";
+            break;
+        }
+        text[name] = value.trim();
     }
 
-    const normalizedStatus = status.trim();
-    if (normalizedStatus && !ORDER_STATUSES.includes(normalizedStatus)) {
-        const error = new Error("Invalid order status");
-        error.statusCode = 400;
-        throw error;
+    if (!problem && text.status && !ORDER_STATUSES.includes(text.status)) {
+        problem = "Invalid order status";
     }
 
-    const normalizedCity = city.trim();
-    const normalizedPostalCode = postalCode.trim();
-    const normalizedSearch = search.trim();
-    if (normalizedStatus.length > 20 || normalizedCity.length > 100 ||
-        normalizedPostalCode.length > 30 || normalizedSearch.length > 100) {
-        const error = new Error("Search and filter values are too long");
-        error.statusCode = 400;
-        throw error;
-    }
-
+    // Page and limit must be whole numbers like "1" or "20"
     const page = requestedPage === undefined ? 1 : Number(requestedPage);
     const limit = requestedLimit === undefined ? DEFAULT_PAGE_SIZE : Number(requestedLimit);
+    const pageIsNumber = requestedPage === undefined || /^\d+$/.test(String(requestedPage));
+    const limitIsNumber = requestedLimit === undefined || /^\d+$/.test(String(requestedLimit));
+
     if (
-        (requestedPage !== undefined && !/^\d+$/.test(String(requestedPage))) ||
-        !Number.isSafeInteger(page) ||
-        page < 1 ||
-        (requestedLimit !== undefined && !/^\d+$/.test(String(requestedLimit))) ||
-        !Number.isSafeInteger(limit) ||
-        limit < 1
+        !problem &&
+        (!pageIsNumber || !limitIsNumber ||
+            !Number.isSafeInteger(page) || !Number.isSafeInteger(limit) ||
+            page < 1 || limit < 1)
     ) {
-        const error = new Error("Page and limit must be positive integers");
-        error.statusCode = 400;
-        throw error;
+        problem = "Page and limit must be positive integers";
     }
-    if (limit > MAX_PAGE_SIZE) {
-        const error = new Error(`limit cannot exceed ${MAX_PAGE_SIZE}`);
-        error.statusCode = 400;
-        throw error;
+    if (!problem && limit > MAX_PAGE_SIZE) {
+        problem = `limit cannot exceed ${MAX_PAGE_SIZE}`;
     }
+
     const offset = (page - 1) * limit;
-    if (!Number.isSafeInteger(offset)) {
-        const error = new Error("Requested page is too large");
+    if (!problem && !Number.isSafeInteger(offset)) {
+        problem = "Requested page is too large";
+    }
+
+    if (problem) {
+        const error = new Error(problem);
         error.statusCode = 400;
         throw error;
     }
 
-    const pipeline = [];
-    if (normalizedStatus) pipeline.push({ $match: { orderStatus: normalizedStatus } });
-    pipeline.push({ $sort: { createdAt: -1, _id: -1 } });
+    // 2. Build the filter
+    const filter = {};
 
-    if (normalizedCity || normalizedPostalCode) {
-        pipeline.push(
-            {
-                $lookup: {
-                    from: OrderDetail.collection.name,
-                    localField: "detail",
-                    foreignField: "_id",
-                    as: "orderDetail",
-                },
-            },
-            { $unwind: "$orderDetail" }
-        );
+    if (text.status) {
+        filter.orderStatus = text.status;
+    }
 
+    // City and postal code are saved in OrderDetail, so find those orders first
+    if (text.city || text.postalCode) {
         const detailFilter = {};
-        if (normalizedCity) {
-            detailFilter["orderDetail.shippingAddress.city"] = {
-                $regex: `^${escapeRegex(normalizedCity)}$`,
+        if (text.city) {
+            // exact city, any letter case
+            detailFilter["shippingAddress.city"] = {
+                $regex: `^${escapeRegex(text.city)}$`,
                 $options: "i",
             };
         }
-        if (normalizedPostalCode) {
-            detailFilter["orderDetail.shippingAddress.postalCode"] = {
-                $regex: escapeRegex(normalizedPostalCode),
+        if (text.postalCode) {
+            // postal code can match in part
+            detailFilter["shippingAddress.postalCode"] = {
+                $regex: escapeRegex(text.postalCode),
                 $options: "i",
             };
         }
-        pipeline.push({ $match: detailFilter });
+        filter._id = { $in: await OrderDetail.distinct("order", detailFilter) };
     }
 
-    if (normalizedSearch) {
-        const pattern = escapeRegex(normalizedSearch);
-        pipeline.push(
-            {
-                $lookup: {
-                    from: User.collection.name,
-                    localField: "user",
-                    foreignField: "_id",
-                    as: "customer",
-                },
-            },
-            { $unwind: { path: "$customer", preserveNullAndEmptyArrays: true } },
-            {
-                $match: {
-                    $or: [
-                        { "customer.name": { $regex: pattern, $options: "i" } },
-                        { "customer.email": { $regex: pattern, $options: "i" } },
-                        {
-                            $expr: {
-                                $regexMatch: {
-                                    input: { $toString: "$_id" },
-                                    regex: pattern,
-                                    options: "i",
-                                },
-                            },
-                        },
-                    ],
-                },
-            }
-        );
-    }
-
-    pipeline.push({
-        $facet: {
-            orders: [
-                { $skip: offset },
-                { $limit: limit },
-                { $project: { _id: 1 } },
+    // Search: customer name, customer email, or part of the order id
+    if (text.search) {
+        const pattern = escapeRegex(text.search);
+        const customers = await User.find({
+            $or: [
+                { name: { $regex: pattern, $options: "i" } },
+                { email: { $regex: pattern, $options: "i" } },
             ],
-            total: [{ $count: "count" }],
-        },
-    });
+        }).select("_id");
 
-    const [pageResults, statusCounts, cities] = await Promise.all([
-        Order.aggregate(pipeline),
+        filter.$or = [
+            { user: { $in: customers.map((customer) => customer._id) } },
+            { $expr: { $regexMatch: { input: { $toString: "$_id" }, regex: pattern, options: "i" } } },
+        ];
+    }
+
+    // 3. Load the page, the total, the status counts and the city list together
+    const [orders, total, statusCounts, cities] = await Promise.all([
+        Order.find(filter)
+            .populate(ITEM_POPULATE)
+            .populate("user", "name email")
+            .sort({ createdAt: -1, _id: -1 })
+            .skip(offset)
+            .limit(limit),
+        Order.countDocuments(filter),
         Order.aggregate([{ $group: { _id: "$orderStatus", count: { $sum: 1 } } }]),
         OrderDetail.distinct("shippingAddress.city", {
             "shippingAddress.city": { $nin: [null, ""] },
         }),
     ]);
-    const pageResult = pageResults[0] || { orders: [], total: [] };
 
-    const ids = pageResult.orders.map(({ _id }) => _id);
-    const orders = ids.length
-        ? await Order.find({ _id: { $in: ids } })
-            .populate(ITEM_POPULATE)
-            .populate("user", "name email")
-            .sort({ createdAt: -1, _id: -1 })
-        : [];
     const counts = Object.fromEntries(statusCounts.map(({ _id, count }) => [_id, count]));
-    const total = pageResult.total[0]?.count || 0;
 
+    // 4. Response (same shape as before)
     return {
         data: orders.map(serializeOrder),
         pagination: {

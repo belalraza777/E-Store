@@ -6,6 +6,7 @@ import { FiPackage, FiTruck, FiCheckCircle, FiXCircle, FiSearch, FiRefreshCw, Fi
 import useOrderStore from '../../../../store/orderStore.js';
 import './Orders.css';
 import Skeleton from '../../../../components/ui/Skeleton/Skeleton.jsx';
+import Pagination from '../../../../components/ui/Pagination/Pagination.jsx';
 export default function AdminOrders() {
   const {
     orders,
@@ -23,11 +24,13 @@ export default function AdminOrders() {
   const [page, setPage] = useState(1);
   const [sendingOrderId, setSendingOrderId] = useState(null);
 
+// Debounce search input to avoid excessive API calls
   useEffect(() => {
     const timeoutId = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 300);
     return () => clearTimeout(timeoutId);
   }, [searchTerm]);
 
+  // Load orders whenever filters or pagination change
   const loadOrders = useCallback(async () => {
     const result = await fetchAdminOrders({
       status: filterStatus,
@@ -41,10 +44,12 @@ export default function AdminOrders() {
     }
   }, [fetchAdminOrders, filterStatus, cityFilter, debouncedSearch, page]);
 
+  // Load orders on initial render and whenever dependencies change
   useEffect(() => {
     loadOrders();
   }, [loadOrders]);
 
+  // Handle sending an order to the courier
   const handleSendToCourier = async (orderId) => {
     if (sendingOrderId) return;
     setSendingOrderId(orderId);
@@ -57,6 +62,7 @@ export default function AdminOrders() {
     }
   };
 
+  // Helper functions for order status and courier status formatting
   const canSendToCourier = (order) =>
     order.orderStatus === 'placed' &&
     (order.paymentMethod === 'COD' || order.paymentStatus === 'paid') &&
@@ -70,6 +76,7 @@ export default function AdminOrders() {
   const cities = orderCities || [];
   const totalPages = Math.max(orderPagination?.totalPages || 0, 1);
 
+  
   return (
     <div className="admin-orders-page">
       {/* Page Header with stats */}
@@ -272,24 +279,7 @@ export default function AdminOrders() {
           {orderPagination?.total > 0 && (
             <nav className="admin-orders-page__pagination" aria-label="Order list pages">
               <span>Page {page} of {totalPages}</span>
-              <div>
-                <button
-                  type="button"
-                  className="admin-orders-page__page-btn"
-                  onClick={() => setPage((currentPage) => currentPage - 1)}
-                  disabled={loading || page <= 1}
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  className="admin-orders-page__page-btn"
-                  onClick={() => setPage((currentPage) => currentPage + 1)}
-                  disabled={loading || page >= totalPages}
-                >
-                  Next
-                </button>
-              </div>
+              <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />
             </nav>
           )}
         </>
