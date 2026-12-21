@@ -9,6 +9,8 @@ import { getCache, setCache } from "../utils/cache.js";
 // Helper: extract userId from tool config
 const getUserId = (config) => config?.configurable?.userId || null;
 
+const fmtStatus = (status) => (status || "unknown").replace(/_/g, " ");
+
 // Helper: format product for display
 const fmtProduct = (p, i) => {
   const hasDiscount = p.discountPrice && p.discountPrice < p.price;
@@ -123,12 +125,8 @@ const getOrderHistory = tool(
       const userId = getUserId(config);
       if (!userId) return "Please log in to view your order history.";
 
-      const cacheKey = `agent:orders:${userId}:${limit}`;
-      const cached = await getCache(cacheKey);
-      if (cached) return cached;
-
       const orders = await Order.find({ user: userId })
-        .populate("items.product", "title price")
+        .populate({ path: "detail", populate: { path: "items.product", select: "title price" } })
         .sort({ createdAt: -1 })
         .limit(limit)
         .lean();
@@ -137,12 +135,15 @@ const getOrderHistory = tool(
 
       const result = `Your recent orders (${orders.length}):\n\n${orders
         .map((o, i) => {
-          const items = o.items.map((it) => `${it.product?.title || "Unknown"} x${it.quantity}`).join(", ");
-          return `${i + 1}. Order #${o._id}\n   Status: ${o.orderStatus.toUpperCase()} | Payment: ${o.paymentStatus} (${o.paymentMethod}) | Total: ₹${o.totalAmount}\n   Items: ${items}\n   Placed: ${new Date(o.createdAt).toLocaleDateString("en-IN")}`;
+          const items = (o.detail?.items || []).map((it) => `${it.product?.title || "Unknown"} x${it.quantity}`).join(", ");
+          const tracking = `Courier: ${fmtStatus(o.detail?.courierStatus || "none")} | Delivery: ${fmtStatus(o.detail?.deliveryStatus || "pending")}`;
+          const deliveryBoy = o.detail?.deliveryBoyName
+            ? `\n   Delivery person: ${o.detail.deliveryBoyName}${o.detail.deliveryBoyPhone ? ` (${o.detail.deliveryBoyPhone})` : ""}`
+            : "";
+          return `${i + 1}. Order #${o._id}\n   Order status: ${fmtStatus(o.orderStatus)} | Payment: ${o.paymentStatus} (${o.paymentMethod}) | Total: ₹${o.totalAmount}\n   ${tracking}${deliveryBoy}\n   Items: ${items}\n   Placed: ${new Date(o.createdAt).toLocaleDateString("en-IN")}`;
         })
         .join("\n\n")}`;
 
-      await setCache(cacheKey, result, 120);
       return result;
     } catch (err) {
       return `Error fetching orders: ${err.message}`;
@@ -150,7 +151,7 @@ const getOrderHistory = tool(
   },
   {
     name: "getOrderHistory",
-    description: "View the user's recent orders with status, amount, and items.",
+    description: "View recent orders with current order, courier, and delivery statuses, driver details, payment, amount, and items.",
     schema: z.object({
       limit: z.number().min(1).max(20).default(5).describe("Number of recent orders (default 5)."),
     }),
@@ -164,36 +165,38 @@ const getOrderDetails = tool(
       const userId = getUserId(config);
       if (!userId) return "Please log in to view order details.";
 
-      const cacheKey = `agent:order:${userId}:${orderId}`;
-      const cached = await getCache(cacheKey);
-      if (cached) return cached;
-
       const order = await Order.findOne({ _id: orderId, user: userId })
-        .populate("items.product", "title price discountPrice")
+        .populate({ path: "detail", populate: { path: "items.product", select: "title price discountPrice" } })
         .lean();
 
       if (!order) return `Order "${orderId}" not found or doesn't belong to you.`;
 
-      const items = order.items
+      const items = order.detail.items
         .map((it) => `  • ${it.product?.title || "Unknown"} x${it.quantity} — ₹${(it.discount > 0 ? it.discount : it.price) * it.quantity}`)
         .join("\n");
 
+      const tracking = [
+        `   Courier    : ${fmtStatus(order.detail?.courierStatus || "none")}`,
+        `   Delivery   : ${fmtStatus(order.detail?.deliveryStatus || "pending")}`,
+        order.detail?.deliveryBoyName ? `   Delivery person: ${order.detail.deliveryBoyName}` : null,
+        order.detail?.deliveryBoyPhone ? `   Delivery phone : ${order.detail.deliveryBoyPhone}` : null,
+      ].filter(Boolean);
+
       const result = [
         `   Order #${order._id}`,
-        `   Status     : ${order.orderStatus.toUpperCase()}`,
+        `   Order status: ${fmtStatus(order.orderStatus)}`,
         `   Payment    : ${order.paymentMethod} — ${order.paymentStatus}`,
         `   Subtotal   : ₹${order.subtotal}`,
         `   Total      : ₹${order.totalAmount}`,
-        order.isCancelled ? `   Cancelled  : Yes (${order.cancelReason || "No reason given"})` : null,
-        `   Delivered  : ${order.isDelivered ? "Yes" : "Not yet"}`,
-        `   Shipping   : ${[order.shippingAddress?.address, order.shippingAddress?.city, order.shippingAddress?.postalCode, order.shippingAddress?.country].filter(Boolean).join(", ")}`,
+        order.orderStatus === "cancelled" ? `   Cancelled  : Yes (${order.detail.cancelReason || "No reason given"})` : null,
+        ...tracking,
+        `   Shipping   : ${[order.detail.shippingAddress?.address, order.detail.shippingAddress?.city, order.detail.shippingAddress?.postalCode, order.detail.shippingAddress?.country].filter(Boolean).join(", ")}`,
         `   Placed on  : ${new Date(order.createdAt).toLocaleDateString("en-IN")}`,
         `\n   Items:\n${items}`,
       ]
         .filter(Boolean)
         .join("\n");
 
-      await setCache(cacheKey, result, 120);
       return result;
     } catch (err) {
       return `Error: ${err.message}`;
@@ -201,7 +204,7 @@ const getOrderDetails = tool(
   },
   {
     name: "getOrderDetails",
-    description: "Get full details of a specific order by its ID.",
+    description: "Get an order's current order, courier, and delivery statuses, delivery person details, payment, address, and items.",
     schema: z.object({
       orderId: z.string().describe("The order ID to look up."),
     }),

@@ -1,9 +1,8 @@
 import * as adminOrderService from "../../services/adminOrderService.js";
 
-// ADMIN: Get all orders
-const getAllOrders = async (req, res) => {
-    const orders = await adminOrderService.getAllOrdersLogic();
-    return res.status(200).json({ success: true, data: orders });
+const getOrderById = async (req, res) => {
+    const order = await adminOrderService.getOrderByIdAdminLogic(req.params.id);
+    return res.status(200).json({ success: true, data: order });
 };
 
 // ADMIN: Update order status/payment status
@@ -15,17 +14,28 @@ const updateOrderStatus = async (req, res) => {
     return res.status(200).json({ success: true, message: "Order updated", data: order });
 };
 
-// ADMIN: Filter orders by status and/or postalCode
-// GET /api/v1/admin/orders/filter?status=pending&postalCode=74000
-const filterOrders = async (req, res) => {
-    const { status, postalCode } = req.query;
+const sendOrderToCourier = async (req, res) => {
+    const { id } = req.params;
+    const order = await adminOrderService.sendOrderToCourierLogic(id);
+    return res.status(200).json({ success: true, message: "Order sent to courier", data: order });
+};
 
-    const result = await adminOrderService.filterOrdersLogic(status, postalCode);
-    return res.status(200).json({ success: true, data: result.data, count: result.count });
+// ADMIN: Return one page of orders with list metadata.
+const getOrdersPage = async (req, res) => {
+    const result = await adminOrderService.filterOrdersLogic(req.query);
+    return res.status(200).json({
+        success: true,
+        data: result.data,
+        count: result.pagination.total,
+        pagination: result.pagination,
+        stats: result.stats,
+        cities: result.cities,
+    });
 };
 
 export default {
-    getAllOrders,
+    getOrdersPage,
+    getOrderById,
     updateOrderStatus,
-    filterOrders,
+    sendOrderToCourier,
 };

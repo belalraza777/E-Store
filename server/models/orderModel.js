@@ -8,38 +8,6 @@ const orderSchema = new mongoose.Schema(
             required: true,
         },
 
-        items: [
-            {
-                product: {
-                    type: mongoose.Schema.Types.ObjectId,
-                    ref: "Product",
-                    required: true,
-                },
-                quantity: {
-                    type: Number,
-                    required: true,
-                    min: [1, "Quantity must be at least 1"],
-                },
-                price: {
-                    type: Number,
-                    required: true,
-                    min: [0, "Price cannot be negative"],
-                },
-                discount: {
-                    type: Number,
-                    default: 0,
-                    min: [0, "Discount cannot be negative"],
-                },
-            },
-        ],
-
-        shippingAddress: {
-            address: { type: String, trim: true, lowercase: true },
-            city: { type: String, trim: true, lowercase: true },
-            postalCode: { type: String, trim: true, lowercase: true },
-            country: { type: String, trim: true, lowercase: true },
-        },
-
         paymentMethod: {
             type: String,
             enum: ["Online", "COD"],
@@ -53,21 +21,6 @@ const orderSchema = new mongoose.Schema(
             enum: ["pending", "paid", "failed", "refunded"],
             default: "pending",
             trim: true,
-        },
-
-        razorpay: {
-            orderId: {
-                type: String,
-                trim: true,
-            },
-            paymentId: {
-                type: String,
-                trim: true,
-            },
-            signature: {
-                type: String,
-                trim: true,
-            },
         },
 
         orderStatus: {
@@ -87,33 +40,17 @@ const orderSchema = new mongoose.Schema(
             required: true,
         },
 
-        isCancelled: {
-            type: Boolean,
-            default: false,
-        },
-
-        cancelReason: {
-            type: String,
-            trim: true,
-        },
-
-        isDelivered: {
-            type: Boolean,
-            default: false,
-        },
-
-        refund: {
-            refundId: { type: String, trim: true },
-            amount: { type: Number },
-            status: {
-                type: String,
-                enum: ["initiated", "processed", "failed"],
-            },
-            initiatedAt: { type: Date },
+        detail: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "OrderDetail",
+            required: true,
         },
 
     },
     { timestamps: true }
 );
+
+orderSchema.index({ createdAt: -1 });
+orderSchema.index({ orderStatus: 1, createdAt: -1, _id: -1 });
 
 export default mongoose.model("Order", orderSchema);

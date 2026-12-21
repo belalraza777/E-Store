@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Courier Staff Panel</title>
+    <link rel="stylesheet" href="/staff.css">
+</head>
+<body>
+    <main class="page">
+        <!-- The header includes the sign-out button for signed-in staff. -->
+        <header class="page-header">
+            <div>
+                <p class="eyebrow">Courier operations</p>
+                <h1>Staff panel</h1>
+                <p class="subtitle">Pack parcels and hand them over to a delivery person.</p>
+            </div>
+            <button id="logout-button" class="button button--quiet" type="button" hidden>Log out</button>
+        </header>
+
+        <!-- Staff use this form to sign in to the courier panel. -->
+        <p id="login-message" class="message" role="status" aria-live="polite" hidden></p>
+        <section id="login-panel" class="panel login-panel">
+            <h2>Staff sign in</h2>
+            <form id="login-form" class="form-grid">
+                <label>
+                    Login ID
+                    <input id="login-id" name="loginId" autocomplete="username" required>
+                </label>
+                <label>
+                    Password
+                    <input id="password" name="password" type="password" autocomplete="current-password" required>
+                </label>
+                <button class="button" type="submit">Sign in</button>
+            </form>
+        </section>
+
+        <!-- The parcel list and its filters appear after staff sign in. -->
+        <section id="staff-panel" hidden>
+            <p id="staff-message" class="message" role="status" aria-live="polite" hidden></p>
+            <div class="toolbar panel">
+                <label class="filter-label" for="status-filter">Filter parcels</label>
+                <select id="status-filter">
+                    <option value="">All statuses</option>
+                    <option value="received">Received</option>
+                    <option value="packed">Packed</option>
+                    <option value="handed_over">Handed over</option>
+                    <option value="cancelled">Cancelled</option>
+                </select>
+                <button id="refresh-button" class="button button--quiet" type="button">Refresh</button>
+            </div>
+            <div id="parcel-list" class="parcel-list" aria-live="polite"></div>
+        </section>
+    </main>
+    <script src="/staff.js" defer></script>
+</body>
+</html>

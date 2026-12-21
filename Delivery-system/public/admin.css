@@ -1,0 +1,60 @@
+.header-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+.two-column > .panel {
+    min-width: 0;
+}
+
+.two-column .section-heading {
+    align-items: flex-start;
+}
+
+.data-controls {
+    padding: 14px;
+}
+
+.boy-card .card-heading {
+    align-items: center;
+}
+
+.boy-card .action-row {
+    padding-top: 12px;
+    border-top: 1px solid #edf0f5;
+}
+
+.boy-card .edit-form .button {
+    align-self: end;
+}
+
+.parcel-card-admin .card-heading {
+    align-items: center;
+}
+
+.parcel-card-admin .timeline {
+    margin-top: 8px;
+}
+
+@media (max-width: 760px) {
+    .header-actions {
+        justify-content: flex-end;
+    }
+}
+
+@media (max-width: 520px) {
+    .page-header {
+        flex-direction: column;
+    }
+
+    .header-actions {
+        width: 100%;
+        justify-content: stretch;
+    }
+
+    .header-actions > * {
+        flex: 1;
+    }
+}

@@ -2,11 +2,16 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { FiPackage, FiTruck, FiCheckCircle, FiAlertCircle, FiArrowRight } from 'react-icons/fi';
 
-export default function RecentOrders({ recentOrders }) {
+const PERIOD_LABELS = { today: 'today', month: 'this month', year: 'this year' };
+
+export default function RecentOrders({ recentOrders, period }) {
   return (
     <section className="admin-dashboard__section">
       <div className="admin-dashboard__section-header">
-        <h3><FiPackage /> Recent Orders</h3>
+        <div>
+          <h3><FiPackage /> Recent orders</h3>
+          <p className="admin-dashboard__section-description">Latest orders from {PERIOD_LABELS[period]}</p>
+        </div>
         <Link to="/admin/orders" className="admin-dashboard__view-all">
           View All <FiArrowRight />
         </Link>

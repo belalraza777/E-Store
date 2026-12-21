@@ -32,6 +32,10 @@ export default function Orders() {
         });
     };
 
+    const formatStatus = (status) => status?.replace(/_/g, ' ') || 'pending';
+    const formatCourierStatus = (status) =>
+        !status || status === 'none' ? 'Not sent' : formatStatus(status);
+
     // Show loading state
     if (loading && orders.length === 0) {
         return (
@@ -90,19 +94,29 @@ export default function Orders() {
                                     <span className="orders-page__id">Order #{order._id.slice(-8).toUpperCase()}</span>
                                     <span className="orders-page__date">Placed on {formatDate(order.createdAt)}</span>
                                 </div>
-                                <div className="orders-page__badges">
-                                    {/* Order status badge */}
-                                    <span className={`orders-page__badge orders-page__badge--${order.orderStatus}`}>
-                                        {order.orderStatus}
-                                    </span>
-                                    {/* Payment status badge */}
-                                    <span className={`orders-page__badge orders-page__badge--${order.paymentStatus === 'paid' ? 'paid' :
-                                            order.paymentStatus === 'refunded' ? 'refunded' : 'pending'
-                                        }`}>
-                                        {order.paymentStatus}
-                                    </span>
-                                </div>
                             </div>
+
+                            <section
+                                className={`orders-page__current-status orders-page__current-status--${order.orderStatus}`}
+                                aria-label="Current order status"
+                            >
+                                <div className="orders-page__current-status-main">
+                                    <span className="orders-page__current-status-label">Current order status</span>
+                                    <strong className="orders-page__current-status-value">
+                                        {formatStatus(order.orderStatus)}
+                                    </strong>
+                                </div>
+                                <div className="orders-page__tracking-states">
+                                    <div className="orders-page__tracking-state">
+                                        <span className="orders-page__tracking-label">Courier</span>
+                                        <strong>{formatCourierStatus(order.courierStatus)}</strong>
+                                    </div>
+                                    <div className="orders-page__tracking-state">
+                                        <span className="orders-page__tracking-label">Delivery</span>
+                                        <strong>{formatStatus(order.deliveryStatus || 'pending')}</strong>
+                                    </div>
+                                </div>
+                            </section>
 
                             {/* Order Items - list of products in order */}
                             <div className="orders-page__items">
@@ -137,9 +151,15 @@ export default function Orders() {
 
                             {/* Order Footer - total and actions */}
                             <div className="orders-page__card-footer">
-                                <div className="orders-page__total">
-                                    <span className="orders-page__total-label">Total Amount</span>
-                                    <span className="orders-page__total-amount">₹{Number(order.totalAmount).toLocaleString()}</span>
+                                <div className="orders-page__order-summary">
+                                    <div className="orders-page__total">
+                                        <span className="orders-page__total-label">Total Amount</span>
+                                        <span className="orders-page__total-amount">₹{Number(order.totalAmount).toLocaleString()}</span>
+                                    </div>
+                                    <div className={`orders-page__payment-status orders-page__payment-status--${order.paymentStatus}`}>
+                                        <span>Payment status</span>
+                                        <strong>{formatStatus(order.paymentStatus)}</strong>
+                                    </div>
                                 </div>
                                 <div>
                                     {/* View order detail link */}

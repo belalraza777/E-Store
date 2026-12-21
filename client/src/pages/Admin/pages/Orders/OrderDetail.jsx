@@ -26,7 +26,7 @@ export default function AdminOrderDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   // Order store access
-  const { orders, updateOrderStatus, loading, fetchAllOrders } = useOrderStore();
+  const { orders, updateOrderStatus, loading, fetchAdminOrderById } = useOrderStore();
   // Local order state
   const [order, setOrder] = useState(null);
   // Status update form state
@@ -34,13 +34,9 @@ export default function AdminOrderDetail() {
   // Prevent duplicate submissions
   const [submitting, setSubmitting] = useState(false);
 
-  // Load order from store or fetch if missing
+  // Use the current page's order when available; otherwise request just this order.
   useEffect(() => {
-    if (!orders || orders.length === 0) {
-      fetchAllOrders();
-      return;
-    }
-    // Find the order by ID from the store
+    let active = true;
     const foundOrder = orders.find(o => o._id === id);
     if (foundOrder) {
       setOrder(foundOrder);
@@ -48,8 +44,28 @@ export default function AdminOrderDetail() {
         orderStatus: foundOrder.orderStatus,
         paymentStatus: foundOrder.paymentStatus || 'pending',
       });
+      return () => {
+        active = false;
+      };
     }
-  }, [id, orders, fetchAllOrders]);
+
+    fetchAdminOrderById(id).then((result) => {
+      if (!active) return;
+      if (!result.success) {
+        toast.error(result.message || 'Failed to load order');
+        return;
+      }
+      setOrder(result.data);
+      setForm({
+        orderStatus: result.data.orderStatus,
+        paymentStatus: result.data.paymentStatus || 'pending',
+      });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [id, orders, fetchAdminOrderById]);
 
   // Handle select input changes
   const handleChange = (e) => {
@@ -74,10 +90,19 @@ export default function AdminOrderDetail() {
     if (result.success) {
       toast.success('Order updated successfully');
       setOrder(result.data);
+      setForm({
+        orderStatus: result.data.orderStatus,
+        paymentStatus: result.data.paymentStatus || 'pending',
+      });
     } else {
       toast.error(result.message || 'Failed to update order');
     }
   };
+
+  const courierStatus = order?.courierStatus || 'none';
+
+  const formatStatus = (status) => status?.replace(/_/g, ' ') || 'unknown';
+  const formatDate = (date) => new Date(date).toLocaleString();
 
   // Show loading skeleton
   if (!order) {
@@ -130,6 +155,45 @@ export default function AdminOrderDetail() {
       <div className="admin-order-detail-page__detail-content">
         {/* Status cards */}
         <OrderStatusOverview order={order} />
+
+        <section className="admin-order-detail-page__card admin-order-detail-page__card--full-width">
+          <div className="admin-order-detail-page__card-header">
+            <h2>Fulfillment</h2>
+          </div>
+          <div className="admin-order-detail-page__card-body">
+            <p>Courier: {formatStatus(courierStatus)}</p>
+            <p>Delivery: {formatStatus(order.deliveryStatus || 'pending')}</p>
+            {order.courierId && <p>Courier ID: {order.courierId}</p>}
+            {order.deliveryBoyName && <p>Delivery person: {order.deliveryBoyName}</p>}
+            {order.deliveryBoyPhone && (
+              <p>Delivery phone: <a href={`tel:${order.deliveryBoyPhone}`}>{order.deliveryBoyPhone}</a></p>
+            )}
+          </div>
+        </section>
+
+        {order.statusHistory?.length > 0 && (
+          <section className="admin-order-detail-page__card admin-order-detail-page__card--full-width">
+            <div className="admin-order-detail-page__card-header">
+              <h2>Status History</h2>
+            </div>
+            <div className="admin-order-detail-page__card-body">
+              <ol className="admin-order-detail-page__history-timeline" aria-label="Order status history">
+                {order.statusHistory.map((entry, index) => (
+                  <li
+                    key={`${entry.status}-${entry.at}-${index}`}
+                    className={`admin-order-detail-page__history-item${index === order.statusHistory.length - 1 ? ' admin-order-detail-page__history-item--latest' : ''}`}
+                  >
+                    <span className="admin-order-detail-page__history-marker" aria-hidden="true" />
+                    <div className="admin-order-detail-page__history-content">
+                      <strong>{formatStatus(entry.status)}</strong>
+                      <time dateTime={entry.at}>{formatDate(entry.at)}</time>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+        )}
 
         <div className="admin-order-detail-page__detail-grid">
           {/* Customer Info */}
@@ -195,6 +259,8 @@ export default function AdminOrderDetail() {
           loading={loading}
           submitting={submitting}
           paymentMethod={order.paymentMethod}
+          orderStatus={order.orderStatus}
+          courierStatus={courierStatus}
           onChange={handleChange}
           onSubmit={handleSubmit}
         />

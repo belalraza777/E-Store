@@ -164,6 +164,66 @@
   color: var(--color-text);
 }
 
+.order-detail__history {
+  margin-bottom: var(--space-6);
+}
+
+.order-detail__timeline {
+  list-style: none;
+  margin: var(--space-5) 0 0;
+  padding: 0;
+}
+
+.order-detail__timeline-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-bottom: var(--space-5);
+}
+
+.order-detail__timeline-item:not(:last-child)::before {
+  position: absolute;
+  top: 16px;
+  bottom: 0;
+  left: 7px;
+  width: 2px;
+  background: var(--color-border);
+  content: '';
+}
+
+.order-detail__timeline-marker {
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border: 3px solid var(--color-primary);
+  border-radius: 50%;
+  background: var(--color-panel);
+}
+
+.order-detail__timeline-item--latest .order-detail__timeline-marker {
+  background: var(--color-primary);
+  box-shadow: 0 0 0 4px rgba(var(--color-primary-rgb), 0.12);
+}
+
+.order-detail__timeline-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.order-detail__timeline-status {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+  text-transform: capitalize;
+}
+
+.order-detail__timeline-date {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .order-detail__items-card {
   border-radius: var(--radius-xl);
   border: 1px solid var(--color-border);

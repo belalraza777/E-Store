@@ -37,7 +37,55 @@
 
 /* Dashboard Header */
 .admin-dashboard__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--spacing-md);
   margin-bottom: var(--spacing-xl);
+}
+
+.admin-dashboard__period-filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.admin-dashboard__period-filter select {
+  min-width: 200px;
+  padding: var(--space-2) var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--pink-mist);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.admin-dashboard__retry {
+  margin-bottom: var(--spacing-md);
+  padding: var(--space-2) var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-panel);
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.admin-dashboard__retry:hover {
+  background: var(--color-surface);
+}
+
+.admin-dashboard__error {
+  margin-bottom: var(--spacing-md);
+  color: var(--color-danger);
+}
+
+.admin-dashboard__refreshing {
+  color: var(--color-text-muted);
 }
 
 .admin-dashboard__eyebrow {
@@ -68,7 +116,7 @@
 /* Stats Grid */
 .admin-dashboard__stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--spacing-lg);
   margin-bottom: var(--spacing-xl);
 }
@@ -169,19 +217,11 @@
   color: var(--color-text-muted);
 }
 
-/* Today Stats Section */
-.admin-dashboard__today-stats {
-  background: var(--color-panel);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--spacing-lg);
-  margin-bottom: var(--spacing-xl);
-}
-
 .admin-dashboard__section-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: var(--spacing-md);
   margin-bottom: var(--spacing-md);
 }
 
@@ -195,50 +235,16 @@
   gap: var(--space-2);
 }
 
-.admin-dashboard__today-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--spacing-md);
-}
-
-.admin-dashboard__today-card {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-  padding: var(--spacing-md);
-  background: var(--color-surface);
-  border-radius: var(--radius-md);
-}
-
-.admin-dashboard__today-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  background: rgba(var(--color-primary-rgb), 0.1);
-  color: var(--color-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--font-size-lg);
-}
-
-.admin-dashboard__today-label {
-  font-size: var(--font-size-sm);
+.admin-dashboard__section-description {
+  margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
-  margin: 0 0 var(--space-1) 0;
-}
-
-.admin-dashboard__today-value {
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text);
-  margin: 0;
+  font-size: var(--font-size-sm);
 }
 
 /* Dashboard Content */
 .admin-dashboard__content {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: var(--spacing-xl);
 }
 
@@ -273,7 +279,7 @@
 
 .admin-dashboard__table-header {
   display: grid;
-  grid-template-columns: 120px 1fr 120px 120px 100px;
+  grid-template-columns: 85px minmax(100px, 1fr) 85px 100px 75px;
   gap: var(--spacing-md);
   padding: var(--spacing-md);
   background: var(--color-surface);
@@ -287,7 +293,7 @@
 
 .admin-dashboard__table-row {
   display: grid;
-  grid-template-columns: 120px 1fr 120px 120px 100px;
+  grid-template-columns: 85px minmax(100px, 1fr) 85px 100px 75px;
   gap: var(--spacing-md);
   padding: var(--spacing-md);
   border-bottom: 1px solid var(--color-border-soft);
@@ -514,6 +520,10 @@
     grid-template-columns: repeat(2, 1fr);
   }
 
+  .admin-dashboard__content {
+    grid-template-columns: 1fr;
+  }
+
   .admin-dashboard__table-header,
   .admin-dashboard__table-row {
     grid-template-columns: 100px 1fr 100px 100px 80px;
@@ -526,26 +536,55 @@
     padding: var(--spacing-md);
   }
 
+  .admin-dashboard__header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .admin-dashboard__stats-grid {
     grid-template-columns: 1fr;
   }
 
-  .admin-dashboard__today-grid {
-    grid-template-columns: 1fr;
+  .admin-dashboard__period-filter,
+  .admin-dashboard__period-filter select {
+    width: 100%;
   }
 
-  .admin-dashboard__table-header,
+  .admin-dashboard__table-header {
+    display: none;
+  }
+
   .admin-dashboard__table-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: var(--space-2);
   }
 
-  .admin-dashboard__col-id,
-  .admin-dashboard__col-customer,
-  .admin-dashboard__col-amount,
-  .admin-dashboard__col-status,
+  .admin-dashboard__col-id {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .admin-dashboard__col-amount {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+
+  .admin-dashboard__col-customer {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .admin-dashboard__col-status {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
   .admin-dashboard__col-date {
-    display: block;
+    grid-column: 2;
+    grid-row: 3;
+    text-align: right;
   }
 
   .admin-dashboard__actions-grid {

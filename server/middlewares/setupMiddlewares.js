@@ -25,6 +25,16 @@ export const setupMiddlewares = (app) => {
         app.set('trust proxy', 1);
     }
 
+    // Parse webhook bodies as raw bytes before the global JSON parser.
+    app.use(
+        ["/webhooks/courier", "/webhooks/delivery"],
+        express.raw({
+            type: "application/json",
+            verify: (req, res, buf) => {
+                req.rawBody = buf;
+            },
+        })
+    );
     app.use(express.json({
         verify: (req, res, buf) => {
             req.rawBody = buf;

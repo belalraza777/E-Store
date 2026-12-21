@@ -1,7 +1,11 @@
 import React from 'react';
 import { FiDollarSign, FiShoppingCart, FiShoppingBag, FiClock, FiTrendingUp, FiTrendingDown, FiAlertCircle } from 'react-icons/fi';
 
-export default function StatsGrid({ stats }) {
+const PERIOD_LABELS = { today: 'Today', month: 'This month', year: 'This year' };
+const PREVIOUS_PERIOD_LABELS = { today: 'yesterday', month: 'last month', year: 'last year' };
+
+export default function StatsGrid({ stats, period }) {
+  const periodLabel = PERIOD_LABELS[period];
   return (
     <div className="admin-dashboard__stats-grid">
       {/* Revenue Card */}
@@ -10,12 +14,12 @@ export default function StatsGrid({ stats }) {
           <FiDollarSign />
         </div>
         <div className="admin-dashboard__stat-content">
-          <p className="admin-dashboard__stat-label">Total Revenue</p>
+          <p className="admin-dashboard__stat-label">Revenue · {periodLabel}</p>
           <h2 className="admin-dashboard__stat-value">₹{stats.revenue.toLocaleString('en-IN')}</h2>
           <div className="admin-dashboard__stat-footer">
             <span className={`admin-dashboard__stat-change ${stats.revenueGrowth >= 0 ? 'admin-dashboard__stat-change--positive' : 'admin-dashboard__stat-change--negative'}`}>
               {stats.revenueGrowth >= 0 ? <FiTrendingUp /> : <FiTrendingDown />}
-              {Math.abs(stats.revenueGrowth).toFixed(1)}% from yesterday
+              {stats.revenueGrowth >= 0 ? '+' : '-'}{Math.abs(stats.revenueGrowth).toFixed(1)}% vs {PREVIOUS_PERIOD_LABELS[period]}
             </span>
           </div>
         </div>
@@ -26,10 +30,10 @@ export default function StatsGrid({ stats }) {
           <FiShoppingCart />
         </div>
         <div className="admin-dashboard__stat-content">
-          <p className="admin-dashboard__stat-label">Total Orders</p>
-          <h2 className="admin-dashboard__stat-value">{stats.totalOrders}</h2>
+          <p className="admin-dashboard__stat-label">Orders · {periodLabel}</p>
+          <h2 className="admin-dashboard__stat-value">{stats.orders}</h2>
           <div className="admin-dashboard__stat-footer">
-            <span className="admin-dashboard__stat-detail">{stats.today.orders} orders today</span>
+            <span className="admin-dashboard__stat-detail">All order statuses</span>
           </div>
         </div>
       </div>
@@ -39,11 +43,11 @@ export default function StatsGrid({ stats }) {
           <FiShoppingBag />
         </div>
         <div className="admin-dashboard__stat-content">
-          <p className="admin-dashboard__stat-label">Total Products</p>
+          <p className="admin-dashboard__stat-label">Catalog products</p>
           <h2 className="admin-dashboard__stat-value">{stats.totalProducts}</h2>
           <div className="admin-dashboard__stat-footer">
             <span className="admin-dashboard__stat-detail">
-              <FiAlertCircle /> {stats.lowStockProducts} low stock
+              <FiAlertCircle /> {stats.lowStockProducts} below 10 units
             </span>
           </div>
         </div>
@@ -54,10 +58,10 @@ export default function StatsGrid({ stats }) {
           <FiClock />
         </div>
         <div className="admin-dashboard__stat-content">
-          <p className="admin-dashboard__stat-label">Pending Orders</p>
+          <p className="admin-dashboard__stat-label">Open orders</p>
           <h2 className="admin-dashboard__stat-value">{stats.pendingOrders}</h2>
           <div className="admin-dashboard__stat-footer">
-            <span className="admin-dashboard__stat-detail">Requires attention</span>
+            <span className="admin-dashboard__stat-detail">Placed or shipped · all time</span>
           </div>
         </div>
       </div>

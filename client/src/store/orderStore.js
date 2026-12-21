@@ -1,8 +1,13 @@
 import { create } from 'zustand';
-import { createOrder, getMyOrders, getOrderById, cancelOrder, getAllOrders, filterOrders, updateOrderStatus } from '../api/orderApi';
+import { createOrder, getMyOrders, getOrderById, getAdminOrderById, cancelOrder, filterOrders, updateOrderStatus, sendOrderToCourier as sendOrderToCourierApi } from '../api/orderApi';
+
+let latestAdminOrdersRequest = 0;
 
 const useOrderStore = create((set, get) => ({
     orders: [],
+    orderPagination: null,
+    orderStats: null,
+    orderCities: [],
     currentOrder: null,
     loading: false,
     error: null,
@@ -60,29 +65,26 @@ const useOrderStore = create((set, get) => ({
     },
 
 
-    // ADMIN: Fetch all orders
-    fetchAllOrders: async () => {
+    fetchAdminOrders: async (params) => {
+        const requestId = ++latestAdminOrdersRequest;
         set({ loading: true, error: null });
-        const result = await getAllOrders();
+        const result = await filterOrders(params);
+        if (requestId !== latestAdminOrdersRequest) return result;
         if (result.success) {
-            set({ orders: result.data, loading: false });
+            set({
+                orders: result.data,
+                orderPagination: result.pagination,
+                orderStats: result.stats,
+                orderCities: result.cities,
+                loading: false,
+            });
         } else {
             set({ error: result.message, loading: false });
         }
         return result;
     },
 
-    // ADMIN: Filter orders
-    filterOrders: async (params) => {
-        set({ loading: true, error: null });
-        const result = await filterOrders(params);
-        if (result.success) {
-            set({ orders: result.data, loading: false });
-        } else {
-            set({ error: result.message, loading: false });
-        }
-        return result;
-    },
+    fetchAdminOrderById: async (orderId) => getAdminOrderById(orderId),
 
     // ADMIN: Update order status
     updateOrderStatus: async (orderId, statusData) => {
@@ -91,6 +93,20 @@ const useOrderStore = create((set, get) => ({
         if (result.success) {
             // Update order in the list
             const orders = get().orders.map(order => 
+                order._id === orderId ? result.data : order
+            );
+            set({ orders, loading: false });
+        } else {
+            set({ error: result.message, loading: false });
+        }
+        return result;
+    },
+
+    sendOrderToCourier: async (orderId) => {
+        set({ loading: true, error: null });
+        const result = await sendOrderToCourierApi(orderId);
+        if (result.success) {
+            const orders = get().orders.map(order =>
                 order._id === orderId ? result.data : order
             );
             set({ orders, loading: false });

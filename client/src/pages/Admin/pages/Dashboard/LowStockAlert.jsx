@@ -2,13 +2,16 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { FiAlertCircle, FiCheckCircle, FiArrowRight } from 'react-icons/fi';
 
-export default function LowStockAlert({ lowStockItems }) {
-  console.log(lowStockItems);
-  
+export default function LowStockAlert({ lowStockItems, lowStockCount }) {
   return (
     <section className="admin-dashboard__section">
       <div className="admin-dashboard__section-header">
-        <h3><FiAlertCircle /> Low Stock Alert</h3>
+        <div>
+          <h3><FiAlertCircle /> Low stock</h3>
+          <p className="admin-dashboard__section-description">
+            {lowStockCount} {lowStockCount === 1 ? 'product' : 'products'} below 10 units across inventory
+          </p>
+        </div>
         <Link to="/admin/products" className="admin-dashboard__view-all">
           View All <FiArrowRight />
         </Link>

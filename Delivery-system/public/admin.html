@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Delivery Admin</title>
+    <link rel="stylesheet" href="/common.css">
+    <link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+    <main class="page">
+        <!-- The header links to the delivery-person page and sign-out control. -->
+        <header class="page-header">
+            <div>
+                <p class="eyebrow">Delivery operations</p>
+                <h1>Admin panel</h1>
+                <p class="subtitle">Manage delivery people and monitor parcel progress.</p>
+            </div>
+            <div class="header-actions">
+                <a class="link-button button--quiet" href="/boy.html">Delivery boy page</a>
+                <button id="logout-button" class="button button--quiet" type="button" hidden>Log out</button>
+            </div>
+        </header>
+
+        <!-- Admin signs in before managing delivery people and parcels. -->
+        <p id="login-message" class="message" role="status" aria-live="polite" hidden></p>
+        <section id="login-panel" class="panel login-panel">
+            <h2>Admin sign in</h2>
+            <form id="login-form" class="form-grid">
+                <label>
+                    Login ID
+                    <input id="login-id" autocomplete="username" required>
+                </label>
+                <label>
+                    Password
+                    <input id="password" type="password" autocomplete="current-password" required>
+                </label>
+                <button class="button" type="submit">Sign in</button>
+            </form>
+        </section>
+
+        <section id="admin-panel" hidden>
+            <p id="admin-message" class="message" role="status" aria-live="polite" hidden></p>
+
+            <!-- Admin can create accounts and manage existing delivery people. -->
+            <div class="two-column">
+                <section class="panel">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Add delivery person</h2>
+                            <p>Create a login for a new delivery person.</p>
+                        </div>
+                    </div>
+                    <form id="create-boy-form" class="form-grid">
+                        <label>Name <input name="name" required></label>
+                        <label>Phone <input name="phone" type="tel" required></label>
+                        <label>City <input name="city" required></label>
+                        <label>Initial password <input name="password" type="password" required></label>
+                        <button class="button" type="submit">Create account</button>
+                    </form>
+                </section>
+
+                <section class="panel">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Delivery people</h2>
+                            <p>Update account details or activate and deactivate accounts.</p>
+                        </div>
+                        <button id="refresh-boys" class="button button--quiet" type="button">Refresh</button>
+                    </div>
+                    <div class="data-controls">
+                        <label>
+                            Filter by city
+                            <input id="boy-city-filter" placeholder="All cities">
+                        </label>
+                    </div>
+                    <div id="boy-list" class="card-list section" aria-live="polite"></div>
+                </section>
+            </div>
+
+            <!-- The admin can filter all parcels and review their timelines. -->
+            <section class="section">
+                <div class="section-heading">
+                    <div>
+                        <h2>All parcels</h2>
+                        <p>Current delivery statuses and event timelines.</p>
+                    </div>
+                    <button id="refresh-parcels" class="button button--quiet" type="button">Refresh</button>
+                </div>
+                <div class="panel data-controls">
+                    <label>
+                        Status
+                        <select id="parcel-status-filter">
+                            <option value="">All statuses</option>
+                            <option value="assigned">Assigned</option>
+                            <option value="out_for_delivery">Out for delivery</option>
+                            <option value="delivered">Delivered</option>
+                            <option value="failed">Failed</option>
+                        </select>
+                    </label>
+                    <label>
+                        City
+                        <input id="parcel-city-filter" placeholder="All cities">
+                    </label>
+                </div>
+                <div id="parcel-list" class="card-list section" aria-live="polite"></div>
+            </section>
+        </section>
+    </main>
+    <script src="/common.js" defer></script>
+    <script src="/admin.js" defer></script>
+</body>
+</html>

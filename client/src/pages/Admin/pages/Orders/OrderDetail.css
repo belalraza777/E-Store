@@ -243,6 +243,61 @@
   padding: var(--spacing-lg);
 }
 
+.admin-order-detail-page__history-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.admin-order-detail-page__history-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: var(--spacing-md);
+  padding-bottom: var(--spacing-lg);
+}
+
+.admin-order-detail-page__history-item:not(:last-child)::before {
+  position: absolute;
+  top: 16px;
+  bottom: 0;
+  left: 7px;
+  width: 2px;
+  background: var(--color-border);
+  content: '';
+}
+
+.admin-order-detail-page__history-marker {
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border: 3px solid var(--color-primary);
+  border-radius: 50%;
+  background: var(--color-panel);
+}
+
+.admin-order-detail-page__history-item--latest .admin-order-detail-page__history-marker {
+  background: var(--color-primary);
+  box-shadow: 0 0 0 4px rgba(var(--color-primary-rgb), 0.12);
+}
+
+.admin-order-detail-page__history-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.admin-order-detail-page__history-content strong {
+  color: var(--color-text);
+  text-transform: capitalize;
+}
+
+.admin-order-detail-page__history-content time {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 /* Info Grid */
 .admin-order-detail-page__info-grid {
   display: grid;

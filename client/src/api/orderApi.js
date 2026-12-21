@@ -49,26 +49,33 @@ export const cancelOrder = async (orderId, reason) => {
 };
 
 // Admin APIs
-export const getAllOrders = async () => {
-    try {
-        const response = await axiosInstance.get('/orders');
-        return { success: true, data: response.data.data };
-    } catch (error) {
-        return { 
-            success: false, 
-            message: error.response?.data?.message || 'Failed to fetch orders' 
-        };
-    }
-};
-
 export const filterOrders = async (params) => {
     try {
         const response = await axiosInstance.get('/orders/filter', { params });
-        return { success: true, data: response.data.data, count: response.data.count };
+        return {
+            success: true,
+            data: response.data.data,
+            count: response.data.count,
+            pagination: response.data.pagination,
+            stats: response.data.stats,
+            cities: response.data.cities,
+        };
     } catch (error) {
         return { 
             success: false, 
             message: error.response?.data?.message || 'Failed to filter orders' 
+        };
+    }
+};
+
+export const getAdminOrderById = async (orderId) => {
+    try {
+        const response = await axiosInstance.get(`/admin/orders/${orderId}`);
+        return { success: true, data: response.data.data };
+    } catch (error) {
+        return {
+            success: false,
+            message: error.response?.data?.message || 'Failed to fetch order details',
         };
     }
 };
@@ -81,6 +88,18 @@ export const updateOrderStatus = async (orderId, statusData) => {
         return { 
             success: false, 
             message: error.response?.data?.message || 'Failed to update order status' 
+        };
+    }
+};
+
+export const sendOrderToCourier = async (orderId) => {
+    try {
+        const response = await axiosInstance.post(`/orders/${orderId}/send-to-courier`);
+        return { success: true, data: response.data.data, message: response.data.message };
+    } catch (error) {
+        return {
+            success: false,
+            message: error.response?.data?.message || 'Failed to send order to courier'
         };
     }
 };

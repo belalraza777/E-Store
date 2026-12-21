@@ -21,14 +21,11 @@ export const addReviewLogic = async (productId, userId, rating, comment) => {
     }
 
     // Check if user purchased this product (verified purchase)
-    const order = await Order.findOne({
-        user: userId,
-        "items.product": productId,
-        $or: [{ isDelivered: true }, { orderStatus: "delivered" }],
-    });
+    const order = await Order.findOne({ user: userId, orderStatus: "delivered" })
+        .populate({ path: "detail", match: { "items.product": productId } });
     
     // Mark review as verified if user has purchased the product
-    const isVerified = !!order;
+    const isVerified = !!order?.detail;
 
     // Check if user already reviewed this product
     const existingReview = await Review.findOne({ user: userId, product: productId });

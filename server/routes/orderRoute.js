@@ -29,20 +29,28 @@ router.get(
 
 // ADMIN ROUTES
 
-// ADMIN: list all orders
+// ADMIN: paginated order list
 router.get(
     "/",
     verifyAuth,
     verifyAdmin,
-    asyncWrapper(adminOrderController.getAllOrders)
+    asyncWrapper(adminOrderController.getOrdersPage)
 );
 
-// ADMIN: filter orders by status or postalCode
+// ADMIN: Paginated search by status, city, postalCode, or customer/order ID.
 router.get(
     "/filter",
     verifyAuth,
     verifyAdmin,
-    asyncWrapper(adminOrderController.filterOrders)
+    asyncWrapper(adminOrderController.getOrdersPage)
+);
+
+// ADMIN: send an eligible order to the courier
+router.post(
+    "/:id/send-to-courier",
+    verifyAuth,
+    verifyAdmin,
+    asyncWrapper(adminOrderController.sendOrderToCourier)
 );
 
 // Get single order by ID (user)

@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { getInvoiceData } from '../../helper/invoiceHelper';
 import { generateCustomerInvoice } from '../../utils/bill';
 import CancelOrderModal from './CancelOrderModal';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import useOrderStore from '../../store/orderStore';
 import { toast } from 'sonner';
 import Skeleton from '../../components/ui/Skeleton/Skeleton.jsx';
@@ -12,7 +12,6 @@ import './OrderDetail.css';
 export default function OrderDetail() {
   // Get order ID from URL params
   const { id } = useParams();
-  const navigate = useNavigate();
   // Get order state and actions from store
   const { currentOrder, loading, fetchOrderById, cancelOrder, clearCurrentOrder } = useOrderStore();
   // Cancel modal state
@@ -35,11 +34,11 @@ export default function OrderDetail() {
     }
     setCancelling(true);
     const result = await cancelOrder(id, cancelReason);
+    setCancelling(false);
     if (result?.success) {
       toast.success('Order cancelled successfully');
       // Refresh order data
       fetchOrderById(id);
-      setCancelling(false);
       setShowCancelModal(false);
     } else {
       toast.error(result.message || 'Failed to cancel order');
@@ -82,6 +81,9 @@ export default function OrderDetail() {
 
   const order = currentOrder;
   const currentStepIndex = getCurrentStepIndex(order.orderStatus);
+  const canCancelOrder = order.orderStatus !== 'cancelled' &&
+    order.orderStatus !== 'delivered' &&
+    order.courierStatus !== 'handed_over';
 
   return (
     <div className="order-detail">
@@ -142,6 +144,28 @@ export default function OrderDetail() {
         </div>
       )}
 
+      {order.statusHistory?.length > 0 && (
+        <section className="order-detail__card order-detail__history">
+          <h3 className="order-detail__card-title">Status History</h3>
+          <ol className="order-detail__timeline" aria-label="Order status history">
+            {order.statusHistory.map((entry, index) => (
+              <li
+                key={`${entry.status}-${entry.at}-${index}`}
+                className={`order-detail__timeline-item${index === order.statusHistory.length - 1 ? ' order-detail__timeline-item--latest' : ''}`}
+              >
+                <span className="order-detail__timeline-marker" aria-hidden="true" />
+                <div className="order-detail__timeline-content">
+                  <span className="order-detail__timeline-status">{entry.status.replace(/_/g, ' ')}</span>
+                  <time className="order-detail__timeline-date" dateTime={entry.at}>
+                    {formatDate(entry.at)}
+                  </time>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
       {/* Order Details Grid */}
       <div className="order-detail__grid">
         {/* Shipping Address Card */}
@@ -167,6 +191,24 @@ export default function OrderDetail() {
               <span className="order-detail__highlight">
                 Refund of ₹{Number(order.refund.amount).toLocaleString()} initiated on {new Date(order.refund.initiatedAt).toLocaleDateString()}
               </span>
+            )}
+          </p>
+        </div>
+
+        <div className="order-detail__card">
+          <h3 className="order-detail__card-title">Delivery Information</h3>
+          <p>
+            Courier: <span className="order-detail__highlight">{order.courierStatus?.replace(/_/g, ' ') || 'none'}</span><br />
+            Delivery: <span className="order-detail__highlight">{order.deliveryStatus?.replace(/_/g, ' ') || 'pending'}</span>
+            {order.deliveryBoyName && (
+              <>
+                <br />Delivery person: <span className="order-detail__highlight">{order.deliveryBoyName}</span>
+              </>
+            )}
+            {order.deliveryBoyPhone && (
+              <>
+                <br />Phone: <a href={`tel:${order.deliveryBoyPhone}`}>{order.deliveryBoyPhone}</a>
+              </>
             )}
           </p>
         </div>
@@ -220,16 +262,17 @@ export default function OrderDetail() {
               <button className="order-detail__button" disabled>
                 Cancelled
               </button>
-            ) : order.orderStatus === 'shipped' || order.orderStatus === 'delivered' ? (
+            ) : !canCancelOrder ? (
               <span className="order-detail__highlight">
-                Order {order.orderStatus}
+                {order.orderStatus === 'delivered' ? 'Order delivered' : 'Cancellation unavailable after handover'}
               </span>
             ) : (
               <button
                 className="order-detail__button order-detail__button--danger"
                 onClick={() => setShowCancelModal(true)}
+                disabled={cancelling}
               >
-                Cancel Order
+                {cancelling ? 'Cancelling...' : 'Cancel Order'}
               </button>
             )}
           </div>

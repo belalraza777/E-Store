@@ -2,8 +2,9 @@
 
 A modern, full-featured e-commerce platform built with **React 19**, **Express 5**, **MongoDB**, and **Redis** — complete with an **AI shopping assistant**, **Razorpay payments**, **Google OAuth**, and a full **admin dashboard**.
 
-The repository contains two independently installable applications: a Vite frontend in
-[`client/`](./client) and an Express API in [`server/`](./server).
+The repository contains the E-Store Vite frontend and Express API, plus separate
+Express/MongoDB Courier and Delivery services. Each application has its own
+dependencies and setup.
 
 ---
 
@@ -41,6 +42,14 @@ The repository contains two independently installable applications: a Vite front
 - Track order status (Placed → Shipped → Delivered)
 - Cancel orders with reason
 - Automatic Razorpay refund on cancellation of paid online orders
+- Send eligible COD or paid orders to Courier and track each fulfillment step
+- Confirm COD payment only after the delivery boy reports cash collection
+
+### 🚚 Fulfillment
+- Courier staff pack parcels and hand them to an on-duty delivery boy in the same city
+- Delivery boys update progress to out for delivery, delivered, or failed
+- Signed webhooks keep E-Store, Courier, and Delivery status history in sync
+- See the [fulfillment flow and rules](./docs/fulfillment-flow.md)
 
 ### ⭐ Reviews & Ratings
 - 1–5 star ratings with verified-purchase badges
@@ -50,8 +59,24 @@ The repository contains two independently installable applications: a Vite front
 ### 🔧 Admin Dashboard
 - Product CRUD with Cloudinary image uploads (up to 5 images)
 - Stock management
-- Order management with status updates & filtering
+- Order management with filtering and fulfillment-aware status controls
 - User management (view / block / unblock)
+
+#### Dashboard reporting API
+
+`GET /api/v1/admin/dashboard?period=month` requires an authenticated admin. The `period` query accepts `today`, `month`, or `year` and defaults to `month`. These are calendar periods in `Asia/Kolkata`; the backend returns the filtered metrics and lists so the client does not need to download all orders or products to calculate them.
+
+The response contains:
+
+- `stats.orders` and `stats.revenue` for orders created in the selected period. Revenue includes paid, non-cancelled orders; COD revenue appears when delivery confirms cash collection and the order becomes paid.
+- `stats.revenueGrowth`, compared with the previous matching calendar period. It is `0` when the previous period has no paid revenue.
+- `stats.periodPendingOrders` for placed or shipped orders in the selected period, and `stats.pendingOrders` for all currently open placed or shipped orders.
+- `stats.totalProducts` and `stats.lowStockProducts` for the whole catalog. Low stock means fewer than 10 units.
+- `recentOrders`, the five latest orders in the selected period, and `lowStockProducts`, up to five lowest-stock products.
+
+#### Admin orders list
+
+`GET /api/v1/orders/filter` requires an authenticated admin and returns one page of orders (20 by default, maximum 100). Query parameters are `page`, `limit`, `status`, `city`, `postalCode`, and `search`; search matches customer name/email or order ID. The response includes the page data, filtered result count and pagination details, overall status counts, and available cities. The admin orders screen uses this endpoint instead of loading and filtering the complete order collection in the browser.
 
 ### ⚡ Performance
 - **Redis caching** across products, reviews, recommendations, search, and AI agent
@@ -76,6 +101,7 @@ The repository contains two independently installable applications: a Vite front
 | **Email** | Nodemailer (Gmail) |
 | **Validation** | Joi (server), Zod (AI agent schemas) |
 | **UI** | React Icons, React Markdown, Sonner (toasts), jsPDF (invoices) |
+| **Fulfillment** | Separate Express/MongoDB Courier and Delivery services |
 
 ---
 
@@ -134,7 +160,10 @@ E-STORE/
 │   ├── utils/                  # Async wrapper, Redis cache helpers
 │   └── package.json
 │
+├── Courier-system/             # Courier API and staff panel
+├── Delivery-system/            # Delivery API, admin panel, and delivery-person page
 ├── docs/                       # Feature and implementation notes
+│   └── fulfillment-flow.md     # Three-system order and delivery rules
 └── README.md
 ```
 
@@ -211,6 +240,11 @@ GROQ_API_KEY=your_groq_api_key
 
 # Frontend URL
 FRONTEND_URL=http://localhost:5173
+
+# E-Store to Courier
+COURIER_URL=http://localhost:3001
+COURIER_API_KEY=your_shared_courier_api_key
+WEBHOOK_SECRET=your_shared_webhook_secret
 ```
 
 Generate each token secret with:
@@ -253,6 +287,41 @@ npm run dev
 ### 4. Open the app
 
 Visit [http://localhost:5173](http://localhost:5173)
+
+### 5. Run the fulfillment services (optional)
+
+Courier and Delivery each need their own MongoDB connection and `.env` file.
+Courier listens on port `3001` by default; Delivery listens on `3002`.
+Delivery's example environment is in
+[`Delivery-system/.env.example`](./Delivery-system/.env.example).
+
+From the repository root, run each service in its own terminal:
+
+```bash
+cd Courier-system
+npm install
+npm start
+```
+
+```bash
+cd Delivery-system
+npm install
+npm start
+```
+
+Configure the API keys to match across each service connection: E-Store's
+`COURIER_API_KEY` must match Courier's `ESTORE_API_KEY`, and Courier's
+`DELIVERY_API_KEY` must match Delivery's `COURIER_API_KEY`. Use the same
+`WEBHOOK_SECRET` in E-Store, Courier, and Delivery. Set Courier's
+`DELIVERY_URL` to `http://localhost:3002` and its `ESTORE_WEBHOOK_URL` to
+`http://localhost:3000/webhooks/courier`. Delivery sends updates to E-Store
+through its `ESTORE_WEBHOOK_URL` and to Courier through
+`COURIER_WEBHOOK_URL=http://localhost:3001/webhooks/delivery`.
+The Courier staff and Delivery admin credentials are configured with
+`STAFF_LOGIN_ID`/`STAFF_PASSWORD` and `ADMIN_LOGIN_ID`/`ADMIN_PASSWORD`.
+
+For the complete status, cancellation, and COD rules, see
+[docs/fulfillment-flow.md](./docs/fulfillment-flow.md).
 
 ## 🐳 Running with Docker
 
@@ -447,6 +516,11 @@ Paginated product responses include `data` and a `pagination` object:
 | GET | `/api/v1/orders/filter` | Filter orders (admin) |
 | PUT | `/api/v1/orders/:id/status` | Update status (admin) |
 
+### Fulfillment Webhooks
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/webhooks/courier` | Receive signed Courier status updates |
+| POST | `/webhooks/delivery` | Receive signed Delivery status updates |
 
 ### 💳 Payments
 | Method | Endpoint | Description |
@@ -510,6 +584,7 @@ lists and reviews do not use infinite scrolling.
 - Refresh token reuse is rejected, and changing the password revokes all sessions
 - **bcrypt** password hashing (salt rounds: 10)
 - **HMAC SHA256** payment signature verification
+- **HMAC SHA256** signatures and raw-body verification for Courier and Delivery webhooks
 - **Rate limiting** on all routes:
   - Global: 400 req / 10 min
   - Auth: 5 req / 15 min

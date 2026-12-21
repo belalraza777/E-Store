@@ -1,0 +1,186 @@
+.boy-page {
+    max-width: 860px;
+}
+
+.profile-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 18px;
+    padding: 20px;
+}
+
+.profile-panel h2 {
+    margin: 0 0 5px;
+}
+
+.profile-label {
+    margin: 0 0 5px;
+    color: #657187;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.duty-control {
+    position: relative;
+    display: inline-flex;
+    min-height: 48px;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border: 1px solid #d7dfeb;
+    border-radius: 12px;
+    background: #f7f9fc;
+    color: #34425b;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.duty-control input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.switch {
+    position: relative;
+    width: 46px;
+    height: 26px;
+    border-radius: 99px;
+    background: #aeb8c8;
+    transition: background .18s ease;
+}
+
+.switch::after {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgb(23 32 51 / 25%);
+    content: "";
+    transition: transform .18s ease;
+}
+
+.duty-control input:checked + .switch {
+    background: #18824c;
+}
+
+.duty-control input:checked + .switch::after {
+    transform: translateX(20px);
+}
+
+.duty-control input:focus-visible + .switch {
+    outline: 3px solid rgb(49 95 189 / 24%);
+    outline-offset: 3px;
+}
+
+.toolbar select {
+    max-width: 320px;
+}
+
+.parcel-list {
+    display: grid;
+    gap: 14px;
+}
+
+.boy-parcel-card {
+    padding: 20px;
+}
+
+.boy-parcel-card .card-heading {
+    align-items: center;
+}
+
+.boy-parcel-card .details-grid {
+    margin: 17px 0;
+}
+
+.boy-parcel-card .action-row {
+    padding-top: 15px;
+    border-top: 1px solid #edf0f5;
+}
+
+.delivery-action {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 12px;
+    width: 100%;
+}
+
+.delivery-action label {
+    flex: 1;
+    min-width: min(250px, 100%);
+}
+
+.cash-check {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 9px;
+    padding: 0 4px;
+    color: #34425b;
+    font-weight: 600;
+}
+
+.cash-check input {
+    width: 20px;
+    min-height: 20px;
+    height: 20px;
+    accent-color: #315fbd;
+}
+
+.action-note {
+    width: 100%;
+    margin: 0;
+    color: #657187;
+    font-size: 13px;
+}
+
+@media (max-width: 560px) {
+    .page-header {
+        align-items: center;
+    }
+
+    .profile-panel {
+        align-items: stretch;
+        flex-direction: column;
+        padding: 17px;
+    }
+
+    .duty-control {
+        justify-content: space-between;
+        width: 100%;
+        min-height: 54px;
+    }
+
+    .toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .toolbar select {
+        max-width: none;
+    }
+
+    .boy-parcel-card {
+        padding: 16px;
+    }
+
+    .delivery-action,
+    .delivery-action .button {
+        width: 100%;
+    }
+
+    .cash-check {
+        justify-content: flex-start;
+        min-height: var(--touch-target-min, 44px);
+    }
+}

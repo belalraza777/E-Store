@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Delivery Boy Portal</title>
+    <link rel="stylesheet" href="/common.css">
+    <link rel="stylesheet" href="/boy.css">
+</head>
+<body>
+    <main class="page boy-page">
+        <!-- The header provides the delivery person's page title and sign-out button. -->
+        <header class="page-header">
+            <div>
+                <p class="eyebrow">Delivery team</p>
+                <h1>My deliveries</h1>
+                <p class="subtitle">Manage your duty and update parcel progress.</p>
+            </div>
+            <button id="logout-button" class="button button--quiet" type="button" hidden>Log out</button>
+        </header>
+
+        <!-- Delivery people sign in with their phone number and password. -->
+        <p id="login-message" class="message" role="status" aria-live="polite" hidden></p>
+        <section id="login-panel" class="panel login-panel">
+            <h2>Delivery person sign in</h2>
+            <form id="login-form" class="form-grid">
+                <label>
+                    Phone
+                    <input id="phone" type="tel" autocomplete="username" required>
+                </label>
+                <label>
+                    Password
+                    <input id="password" type="password" autocomplete="current-password" required>
+                </label>
+                <button class="button" type="submit">Sign in</button>
+            </form>
+        </section>
+
+        <!-- This panel shows the profile, duty switch, filters, and parcel list. -->
+        <section id="boy-panel" hidden>
+            <p id="boy-message" class="message" role="status" aria-live="polite" hidden></p>
+            <section class="panel profile-panel">
+                <div>
+                    <p class="profile-label">Signed in as</p>
+                    <h2 id="boy-name">Delivery person</h2>
+                    <p id="boy-location" class="subtitle"></p>
+                </div>
+                <label class="duty-control" for="duty-toggle">
+                    <span id="duty-label">Off duty</span>
+                    <input id="duty-toggle" type="checkbox">
+                    <span class="switch" aria-hidden="true"></span>
+                </label>
+            </section>
+
+            <div class="toolbar panel">
+                <label for="status-filter">Filter parcels</label>
+                <select id="status-filter">
+                    <option value="">All my parcels</option>
+                    <option value="assigned">Assigned</option>
+                    <option value="out_for_delivery">Out for delivery</option>
+                    <option value="delivered">Delivered</option>
+                    <option value="failed">Failed</option>
+                </select>
+                <button id="refresh-button" class="button button--quiet" type="button">Refresh</button>
+            </div>
+            <div id="parcel-list" class="parcel-list" aria-live="polite"></div>
+        </section>
+    </main>
+    <script src="/common.js" defer></script>
+    <script src="/boy.js" defer></script>
+</body>
+</html>

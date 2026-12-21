@@ -39,8 +39,9 @@ export const getRecommendedProducts = async ({ userId, category }) => {
     // Fetch recent orders
     const orders = await Order.find(
         { user: userId },
-        { "items.product": 1 }
+        { detail: 1 }
     )
+        .populate("detail", "items.product")
         .sort({ createdAt: -1 })
         .limit(20)
         .lean();
@@ -62,7 +63,7 @@ export const getRecommendedProducts = async ({ userId, category }) => {
     const orderedProductIds = [
         ...new Set(
             orders.flatMap(order =>
-                order.items.map(item => item.product.toString())
+                (order.detail?.items || []).map(item => item.product.toString())
             )
         )
     ];

@@ -12,6 +12,9 @@
    ===================================================== */
 
 :root {
+  /* Makes scrollbars, inputs and dropdowns match the theme */
+  color-scheme: light;
+
   /* Brand palette */
   --crushed-berry: #880d1e;
   --raspberry: #dd2d4a;
@@ -29,13 +32,16 @@
   --color-text: #2a2227;
   --color-text-secondary: #5a5255;
   --color-text-muted: #7a6d71;
+  /* Low contrast: use only for placeholders and disabled text, not for real content */
   --color-text-light: #a09598;
 
   --color-primary: var(--raspberry);
-  --color-primary-strong: var(--crushed-berry);
-  --color-primary-soft: var(--bubblegum-pink);
+  --color-primary-strong: var(--crushed-berry); /* darker */
+  --color-primary-soft: var(--bubblegum-pink); /* lighter */
   --color-primary-rgb: 221, 45, 74;
 
+  /* Note: "accent" is the same color family as "primary", and
+     --color-accent-strong is LIGHTER here (opposite of primary-strong) */
   --color-accent: var(--raspberry);
   --color-accent-strong: var(--bubblegum-pink);
   --color-accent-soft: var(--pink-mist);
@@ -179,6 +185,8 @@
    ===================================================== */
 
 html[data-theme='dark'] {
+  color-scheme: dark;
+
   --color-bg: #0f0c0d;
   --color-bg-secondary: #171214;
   --color-panel: #1f191c;
@@ -227,6 +235,7 @@ body {
   color: var(--color-text);
   background: var(--app-bg);
   min-height: 100vh;
+  min-height: 100dvh; /* phones: ignores the browser address bar; older browsers use 100vh above */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -237,8 +246,13 @@ a {
   transition: color var(--transition-base);
 }
 
+/* Hover goes darker in light mode (more readable) and lighter in dark mode */
 a:hover {
-  color: var(--color-accent-strong);
+  color: var(--color-primary-strong);
+}
+
+html[data-theme='dark'] a:hover {
+  color: var(--color-accent-soft);
 }
 
 h1,
@@ -296,6 +310,7 @@ button {
   cursor: pointer;
   border: none;
   background: none;
+  color: inherit; /* unstyled buttons follow the theme text color (fixes dark mode) */
 }
 
 table {
