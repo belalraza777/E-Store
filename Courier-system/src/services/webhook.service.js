@@ -3,6 +3,7 @@ import crypto from "crypto";
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
+//Send Update to the e-store webhook with orderId, status and timestamp
 export const sendWebhook = async (orderId, status, at) => {
     if (!process.env.ESTORE_WEBHOOK_URL) {
         console.error(`Webhook skipped for order ${orderId}, status ${status}: ESTORE_WEBHOOK_URL is missing`);

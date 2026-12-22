@@ -1,5 +1,5 @@
-import * as authService from "../../services/authService.js";
-import { setAuthCookies, clearAuthCookies } from "../../helper/authUtils.js";
+import * as authService from "../services/authService.js";
+import { setAuthCookies, clearAuthCookies } from "../helper/authUtils.js";
 
 // ================= Login =================
 

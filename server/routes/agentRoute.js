@@ -1,6 +1,6 @@
 import express from "express";
 const router = express.Router();
-import agentController from "../controllers/user/agentController.js";
+import agentController from "../controllers/agentController.js";
 import asyncWrapper from "../utils/asyncWrapper.js";
 import verifyAuth from "../middlewares/verifyAuth.js";
 import { agentLimiter } from "../middlewares/rateLimit.js";

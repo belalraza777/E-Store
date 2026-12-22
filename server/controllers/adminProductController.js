@@ -1,4 +1,4 @@
-import * as adminProductService from "../../services/adminProductService.js";
+import * as adminProductService from "../services/adminProductService.js";
 
 // Create new product (Admin only)
 const createProduct = async (req, res) => {

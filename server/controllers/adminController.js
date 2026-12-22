@@ -1,4 +1,4 @@
-import { getDashboardLogic } from "../../services/adminDashboardService.js";
+import { getDashboardLogic } from "../services/adminDashboardService.js";
 
 const getDashboard = async (req, res) => {
     const data = await getDashboardLogic(req.query.period);

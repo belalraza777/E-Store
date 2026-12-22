@@ -1,4 +1,4 @@
-import * as agentService from "../../services/agentService.js";
+import * as agentService from "../services/agentService.js";
 
 const chat = async (req, res) => {
     const { message } = req.body;

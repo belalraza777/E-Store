@@ -1,5 +1,5 @@
 import express from "express";
-import reviewController from "../controllers/user/reviewController.js";
+import reviewController from "../controllers/reviewController.js";
 import asyncWrapper from "../utils/asyncWrapper.js";
 import verifyAuth from "../middlewares/verifyAuth.js";
 import { reviewCreateLimiter, reviewDeleteLimiter } from "../middlewares/rateLimit.js";

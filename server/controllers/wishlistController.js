@@ -1,4 +1,4 @@
-import * as wishlistService from "../../services/wishlistService.js";
+import * as wishlistService from "../services/wishlistService.js";
 
 // GET /api/v1/wishlist/
 // Get user's wishlist

@@ -1,4 +1,4 @@
-import * as profileService from "../../services/profileService.js";
+import * as profileService from "../services/profileService.js";
 
 // Fetch the authenticated user's profile
 const getProfile = async (req, res) => {

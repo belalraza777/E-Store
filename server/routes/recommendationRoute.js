@@ -1,6 +1,6 @@
 import express from "express";
 const router = express.Router();
-import recommendationController from "../controllers/user/recommendationController.js";
+import recommendationController from "../controllers/recommendationController.js";
 import asyncWrapper from "../utils/asyncWrapper.js";
 
 //Route to get recommendations for the authenticated user

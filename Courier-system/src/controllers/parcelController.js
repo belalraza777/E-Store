@@ -3,7 +3,7 @@ import Parcel from "../models/parcelModel.js";
 import { sendToDelivery } from "../services/delivery.service.js";
 import { sendWebhook } from "../services/webhook.service.js";
 
-// Create a new parcel 
+// Create a new parcel and send by e-store admin
 export const createParcel = async (req, res, next) => {
     try {
         const existing = await Parcel.findOne({ orderId: req.body.orderId });

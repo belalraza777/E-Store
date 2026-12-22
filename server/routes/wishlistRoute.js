@@ -1,6 +1,6 @@
 import express from "express";
 import verifyAuth from "../middlewares/verifyAuth.js";
-import wishlistController from "../controllers/user/wishlistController.js";
+import wishlistController from "../controllers/wishlistController.js";
 import asyncWrapper from "../utils/asyncWrapper.js";
 
 

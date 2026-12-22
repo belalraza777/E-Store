@@ -1,4 +1,4 @@
-import * as adminOrderService from "../../services/adminOrderService.js";
+import * as adminOrderService from "../services/adminOrderService.js";
 
 const getOrderById = async (req, res) => {
     const order = await adminOrderService.getOrderByIdAdminLogic(req.params.id);

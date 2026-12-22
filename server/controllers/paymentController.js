@@ -1,4 +1,4 @@
-import * as paymentService from "../../services/paymentService.js";
+import * as paymentService from "../services/paymentService.js";
 
 /**
  * CREATE RAZORPAY ORDER

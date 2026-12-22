@@ -1,4 +1,4 @@
-import * as recommendationService from "../../services/recommendationService.js";
+import * as recommendationService from "../services/recommendationService.js";
 
 const getRecommendations = async (req, res) => {
     const { category } = req.params;

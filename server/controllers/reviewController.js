@@ -1,4 +1,4 @@
-import * as reviewService from "../../services/reviewService.js";
+import * as reviewService from "../services/reviewService.js";
 
 // POST /api/v1/reviews/:productId
 // Add review for a product

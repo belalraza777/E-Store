@@ -4,7 +4,7 @@ import {
   verifyPayment,
   markPaymentFailed,
   webhookHandler,
-} from "../controllers/user/paymentController.js";
+} from "../controllers/paymentController.js";
 import verifyAuth from "../middlewares/verifyAuth.js";
 import asyncWrapper from "../utils/asyncWrapper.js";
 

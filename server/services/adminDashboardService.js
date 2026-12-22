@@ -49,6 +49,7 @@ const getOrderSummary = async ({ start, end }) => {
                                 $and: [
                                     { $eq: ["$paymentStatus", "paid"] },
                                     { $ne: ["$orderStatus", "cancelled"] },
+
                                 ],
                             },
                             "$totalAmount",

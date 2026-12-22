@@ -11,6 +11,7 @@ const courierError = (message) => {
 
 const courierUrl = (path) => `${process.env.COURIER_URL?.replace(/\/+$/, "")}${path}`;
 
+// Send order details to courier service for pickup and delivery
 export const sendToCourier = async (orderId) => {
     const order = await Order.findById(orderId)
         .populate("detail")
@@ -54,6 +55,7 @@ export const sendToCourier = async (orderId) => {
     }
 };
 
+// Cancel an order with the courier service
 export const cancelCourier = async (orderId) => {
     try {
         const response = await axios.post(

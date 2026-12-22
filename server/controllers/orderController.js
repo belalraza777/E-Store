@@ -1,4 +1,4 @@
-import * as orderService from "../../services/orderService.js";
+import * as orderService from "../services/orderService.js";
 
 // Create order
 // POST /api/v1/orders

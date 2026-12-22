@@ -1,4 +1,4 @@
-import * as cartService from "../../services/cartService.js";
+import * as cartService from "../services/cartService.js";
 
 /**
  * Add item to cart or update quantity if item already exists

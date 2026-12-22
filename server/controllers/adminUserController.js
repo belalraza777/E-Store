@@ -1,4 +1,4 @@
-import * as adminUserService from "../../services/adminUserService.js";
+import * as adminUserService from "../services/adminUserService.js";
 
 // Get all customers (non-admin users)
 const getAllUsers = async (req, res) => {

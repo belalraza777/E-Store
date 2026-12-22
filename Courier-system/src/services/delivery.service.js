@@ -1,5 +1,6 @@
 import axios from "axios";
 
+//Send parcel to delivery system and return the delivery boy name
 export const sendToDelivery = async (parcel, deliveryBoyId) => {
     if (!process.env.DELIVERY_URL) {
         console.log(`TODO: Send parcel ${parcel.orderId} to the Delivery system`);

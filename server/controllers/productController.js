@@ -1,4 +1,4 @@
-import * as productService from "../../services/productService.js";
+import * as productService from "../services/productService.js";
 
 // Search products by title, category, or slug.
 const searchProducts = async (req, res) => {
