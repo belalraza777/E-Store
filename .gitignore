@@ -2,3 +2,7 @@ docs/
 docs/*.md
 docs/*.txt
 docs/*
+
+**/node_modules/
+.env*
+!.env.example
