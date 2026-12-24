@@ -102,8 +102,13 @@ for parcel packing, handover, delivery tracking, and COD collection.
    - E-Store sends parcels only to Courier; Courier coordinates handover to Delivery.
    - COD orders and paid online orders can be sent. Unpaid online orders cannot.
    - Courier reports "packed" and "handed_over"; Delivery reports
-     "out_for_delivery", "delivered", and "failed".
-   - A delivery failure keeps the order "shipped"; an admin decides the next step.
+     "retry_assigned", "out_for_delivery", "delivered", and "failed".
+   - After a delivery failure, Courier staff can reassign the parcel to an available
+     on-duty delivery boy in the same city and retry delivery.
+   - A failed delivery keeps the order "shipped". Return-to-sender is not included
+     in the retry workflow.
+   - Customers receive email updates for "out_for_delivery", "failed", and "delivered";
+     packing, handover, and retry assignment remain in order history without email.
    - COD is marked paid only when Delivery confirms cash collection.
    - Orders can be cancelled before handover. If Courier received the parcel,
      Courier must confirm cancellation first. Handed-over orders cannot be cancelled.

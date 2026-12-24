@@ -205,6 +205,32 @@ function createParcelCard(parcel) {
         });
     }
 
+    if (parcel.status === "handed_over" && parcel.deliveryStatus === "failed") {
+        const actions = document.createElement("div");
+        actions.className = "parcel-actions";
+        const label = document.createElement("label");
+        label.textContent = "Choose a delivery person for the retry";
+        const select = document.createElement("select");
+        select.disabled = true;
+        label.append(select);
+        const retryButton = document.createElement("button");
+        retryButton.className = "button";
+        retryButton.type = "button";
+        retryButton.textContent = "Reassign and retry";
+        retryButton.disabled = true;
+        select.addEventListener("change", () => {
+            retryButton.disabled = !select.value;
+        });
+        retryButton.addEventListener("click", () => {
+            if (select.value) retryFailedDelivery(parcel._id, select.value);
+        });
+        actions.append(label, retryButton);
+        card.append(actions);
+        fillBoyOptions(select, parcel.city).then(() => {
+            select.disabled = false;
+        });
+    }
+
     return card;
 }
 
@@ -249,6 +275,19 @@ async function updateParcel(parcelId, update) {
         if (refreshed) showMessage(staffMessage, "Parcel updated.", "success");
     } catch (error) {
         showMessage(staffMessage, error.message, "error");
+    }
+
+    async function retryFailedDelivery(parcelId, deliveryBoyId) {
+        try {
+            await api(`/parcels/${encodeURIComponent(parcelId)}/retry-delivery`, {
+                method: "POST",
+                body: { deliveryBoyId },
+            });
+            const refreshed = await loadParcels();
+            if (refreshed) showMessage(staffMessage, "Delivery reassigned for another attempt.", "success");
+        } catch (error) {
+            showMessage(staffMessage, error.message, "error");
+        }
     }
 }
 

@@ -3,6 +3,7 @@ import {
     createParcel,
     listMyParcels,
     listParcels,
+    retryFailedParcel,
     updateParcelStatus,
 } from "../controllers/parcelController.js";
 import {
@@ -15,6 +16,8 @@ const router = express.Router();
 
 //Post /parcels - Assign a new parcel to a delivery boy (Requires API Key)
 router.post("/parcels", requireApiKey, createParcel);
+// Retry a failed delivery with a newly selected delivery person (Courier service only).
+router.post("/parcels/:orderId/retry", requireApiKey, retryFailedParcel);
 //Get /parcels/mine - Get parcels assigned to the authenticated delivery boy
 router.get("/parcels/mine", requireBoy, listMyParcels);
 //Get /parcels - Get a list of all parcels (Admin only)

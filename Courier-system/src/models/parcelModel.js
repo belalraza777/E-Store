@@ -19,7 +19,7 @@ const parcelSchema = new mongoose.Schema(
         deliveryBoyPhone: { type: String, trim: true },
         deliveryStatus: {
             type: String,
-            enum: ["none", "out_for_delivery", "delivered", "failed"],
+            enum: ["none", "pending", "out_for_delivery", "delivered", "failed"],
             default: "none",
         },
         codCollected: { type: Boolean, default: false },

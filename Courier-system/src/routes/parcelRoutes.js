@@ -4,6 +4,7 @@ import {
     createParcel,
     getAvailableDeliveryBoys,
     listParcels,
+    retryFailedDelivery,
     updateParcelStatus,
 } from "../controllers/parcelController.js";
 import verifyApiKey from "../middleware/verifyApiKey.js";
@@ -23,5 +24,6 @@ router.get("/parcels", verifyStaff, listParcels);
 router.get("/delivery-boys/available", verifyStaff, getAvailableDeliveryBoys);
 // Update the status of a parcel by ID (for staff)
 router.patch("/parcels/:id/status", verifyStaff, updateParcelStatus);
+router.post("/parcels/:id/retry-delivery", verifyStaff, retryFailedDelivery);
 
 export default router;

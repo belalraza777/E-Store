@@ -47,8 +47,9 @@ dependencies and setup.
 
 ### 🚚 Fulfillment
 - Courier staff pack parcels and hand them to an on-duty delivery boy in the same city
-- Delivery boys update progress to out for delivery, delivered, or failed
+- Delivery boys update progress to out for delivery, delivered, or failed; Courier staff can reassign a failed delivery to another on-duty person in the same city
 - Signed webhooks keep E-Store, Courier, and Delivery status history in sync
+- Customers receive email updates for out-for-delivery, failed-delivery, and delivered milestones
 - See the [fulfillment flow and rules](./docs/fulfillment-flow.md)
 
 ### ⭐ Reviews & Ratings

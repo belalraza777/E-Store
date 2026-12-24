@@ -1,6 +1,6 @@
 import axios from "axios";
 import Parcel from "../models/parcelModel.js";
-import { sendToDelivery } from "../services/delivery.service.js";
+import { retryDelivery, sendToDelivery } from "../services/delivery.service.js";
 import { sendWebhook } from "../services/webhook.service.js";
 
 // Create a new parcel and send by e-store admin
@@ -131,6 +131,54 @@ export const updateParcelStatus = async (req, res, next) => {
         }
 
         return res.status(400).json({ message: "Invalid status change" });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+export const retryFailedDelivery = async (req, res, next) => {
+    try {
+        const { deliveryBoyId } = req.body;
+        if (!deliveryBoyId) {
+            return res.status(400).json({ message: "deliveryBoyId is required" });
+        }
+
+        const parcel = await Parcel.findById(req.params.id);
+        if (!parcel) return res.status(404).json({ message: "Parcel not found" });
+        if (parcel.status !== "handed_over" || parcel.deliveryStatus !== "failed") {
+            return res.status(409).json({ message: "Only failed deliveries can be retried" });
+        }
+
+        const delivery = await retryDelivery(parcel.orderId, deliveryBoyId);
+        const at = new Date();
+        const updated = await Parcel.findOneAndUpdate(
+            {
+                _id: parcel._id,
+                status: "handed_over",
+                deliveryStatus: "failed",
+            },
+            {
+                $set: {
+                    deliveryBoyId,
+                    deliveryBoyName: delivery.deliveryBoyName,
+                    deliveryBoyPhone: delivery.deliveryBoyPhone,
+                    deliveryStatus: "pending",
+                    failReason: "",
+                },
+                $push: { statusHistory: { status: "delivery_retry_assigned", at } },
+            },
+            { new: true }
+        );
+
+        if (!updated) {
+            const latest = await Parcel.findById(parcel._id);
+            if (!latest || latest.status !== "handed_over" || latest.deliveryStatus === "failed") {
+                return res.status(409).json({ message: "Delivery state changed; refresh and try again" });
+            }
+            return res.status(200).json(latest);
+        }
+
+        return res.status(200).json(updated);
     } catch (error) {
         return next(error);
     }

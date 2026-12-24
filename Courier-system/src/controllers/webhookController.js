@@ -1,10 +1,10 @@
 import Parcel from "../models/parcelModel.js";
 
-const DELIVERY_RANK = {
-    none: 0,
-    out_for_delivery: 1,
-    delivered: 2,
-    failed: 2,
+const DELIVERY_TRANSITIONS = {
+    retry_assigned: { from: ["failed"], to: "pending", historyStatus: "delivery_retry_assigned" },
+    out_for_delivery: { from: ["none", "pending"], to: "out_for_delivery" },
+    delivered: { from: ["none", "pending", "out_for_delivery"], to: "delivered" },
+    failed: { from: ["none", "pending", "out_for_delivery"], to: "failed" },
 };
 
 // Apply a valid delivery update without moving the parcel status backwards.
@@ -22,7 +22,8 @@ export const deliveryWebhook = async (req, res, next) => {
         }
 
         const { orderId, status } = payload;
-        if (!["out_for_delivery", "delivered", "failed"].includes(status)) {
+        const transition = DELIVERY_TRANSITIONS[status];
+        if (!transition) {
             return res.status(200).json({ message: "Webhook ignored" });
         }
         if (typeof orderId !== "string" || !orderId.trim()) {
@@ -35,9 +36,6 @@ export const deliveryWebhook = async (req, res, next) => {
             return res.status(200).json({ message: "Webhook ignored" });
         }
 
-        const lowerStatuses = Object.keys(DELIVERY_RANK).filter(
-            (deliveryStatus) => DELIVERY_RANK[deliveryStatus] < DELIVERY_RANK[status]
-        );
         const suppliedAt = payload.at ? new Date(payload.at) : new Date();
         const at = Number.isNaN(suppliedAt.getTime()) ? new Date() : suppliedAt;
 
@@ -45,19 +43,15 @@ export const deliveryWebhook = async (req, res, next) => {
             {
                 orderId: parcel.orderId,
                 status: "handed_over",
-                $or: [
-                    { deliveryStatus: { $in: lowerStatuses } },
-                    { deliveryStatus: { $exists: false } },
-                ],
+                deliveryStatus: { $in: transition.from },
             },
             {
                 $set: {
-                    deliveryStatus: status,
-                    codCollected: payload.codCollected === true,
-                    failReason:
-                        status === "failed" && typeof payload.failReason === "string"
-                            ? payload.failReason
-                            : "",
+                    deliveryStatus: transition.to,
+                    ...(status === "retry_assigned" ? { failReason: "" } : {}),
+                    ...(status === "failed" && typeof payload.failReason === "string"
+                        ? { failReason: payload.failReason }
+                        : {}),
                     deliveryBoyName:
                         typeof payload.deliveryBoyName === "string"
                             ? payload.deliveryBoyName
@@ -66,8 +60,14 @@ export const deliveryWebhook = async (req, res, next) => {
                         typeof payload.deliveryBoyPhone === "string"
                             ? payload.deliveryBoyPhone
                             : parcel.deliveryBoyPhone || "",
+                    ...(status === "delivered" ? { codCollected: payload.codCollected === true } : {}),
                 },
-                $push: { statusHistory: { status, at } },
+                $push: {
+                    statusHistory: {
+                        status: transition.historyStatus || status,
+                        at,
+                    },
+                },
             },
             { runValidators: true }
         );

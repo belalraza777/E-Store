@@ -10,6 +10,7 @@ const parcelResponse = (parcel) => ({
     orderId: parcel.orderId,
     status: parcel.status,
     deliveryBoyName: parcel.deliveryBoy?.name || null,
+    deliveryBoyPhone: parcel.deliveryBoy?.phone || null,
 });
 
 export const createParcel = async (req, res, next) => {
@@ -63,6 +64,60 @@ export const createParcel = async (req, res, next) => {
                 return next(lookupError);
             }
         }
+        return next(error);
+    }
+};
+
+export const retryFailedParcel = async (req, res, next) => {
+    try {
+        const { deliveryBoyId } = req.body;
+        if (!mongoose.isValidObjectId(deliveryBoyId)) {
+            return res.status(400).json({ message: "Delivery person not found" });
+        }
+
+        const parcel = await Parcel.findOne({ orderId: req.params.orderId });
+        if (!parcel) return res.status(404).json({ message: "Parcel not found" });
+        if (parcel.status !== "failed") {
+            return res.status(409).json({ message: "Only failed deliveries can be retried" });
+        }
+
+        const boy = await DeliveryBoy.findById(deliveryBoyId).select(
+            "name phone city isActive isOnDuty"
+        );
+        if (!boy) return res.status(400).json({ message: "Delivery person not found" });
+        if (!boy.isActive) return res.status(400).json({ message: "Delivery person is inactive" });
+        if (!boy.isOnDuty) return res.status(400).json({ message: "Delivery person is off duty" });
+        if (boy.city !== parcel.city) {
+            return res.status(400).json({ message: "Delivery person belongs to a different city" });
+        }
+
+        const at = new Date();
+        const updated = await Parcel.findOneAndUpdate(
+            { _id: parcel._id, status: "failed" },
+            {
+                $set: {
+                    status: "assigned",
+                    deliveryBoy: boy._id,
+                    failReason: "",
+                },
+                $push: { statusHistory: { status: "retry_assigned", at } },
+            },
+            { new: true }
+        ).populate("deliveryBoy", "name phone");
+
+        if (!updated) {
+            return res.status(409).json({ message: "Delivery state changed; refresh and try again" });
+        }
+
+        await sendWebhook({
+            orderId: updated.orderId,
+            status: "retry_assigned",
+            at: at.toISOString(),
+            deliveryBoyName: boy.name,
+            deliveryBoyPhone: boy.phone,
+        });
+        return res.status(200).json(parcelResponse(updated));
+    } catch (error) {
         return next(error);
     }
 };

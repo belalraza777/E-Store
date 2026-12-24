@@ -3,8 +3,7 @@ import axios from "axios";
 //Send parcel to delivery system and return the delivery boy name
 export const sendToDelivery = async (parcel, deliveryBoyId) => {
     if (!process.env.DELIVERY_URL) {
-        console.log(`TODO: Send parcel ${parcel.orderId} to the Delivery system`);
-        return { deliveryBoyName: "TBD" };
+        return null;
     }
 
     try {
@@ -23,6 +22,23 @@ export const sendToDelivery = async (parcel, deliveryBoyId) => {
             { headers: { "x-api-key": process.env.DELIVERY_API_KEY } }
         );
 
+        return response.data;
+    } catch (error) {
+        throw new Error(error.response?.data?.message || error.message);
+    }
+};
+
+export const retryDelivery = async (orderId, deliveryBoyId) => {
+    if (!process.env.DELIVERY_URL) {
+        throw new Error("Delivery service is unavailable");
+    }
+
+    try {
+        const response = await axios.post(
+            `${process.env.DELIVERY_URL}/parcels/${encodeURIComponent(orderId)}/retry`,
+            { deliveryBoyId },
+            { headers: { "x-api-key": process.env.DELIVERY_API_KEY } }
+        );
         return response.data;
     } catch (error) {
         throw new Error(error.response?.data?.message || error.message);
