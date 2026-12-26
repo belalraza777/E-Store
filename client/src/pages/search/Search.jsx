@@ -3,7 +3,7 @@ import './Search.css';
 import { useEffect } from 'react';
 import ProductList from '../../components/product/ProductList.jsx';
 import { toast } from "sonner";
-import useSearchStore from '../../store/searchStore';
+import useSearchStore from '../../store/searchStore.js';
 
 export default function Search() {
     // Get search query from URL and perform search

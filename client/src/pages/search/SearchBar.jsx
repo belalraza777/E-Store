@@ -1,48 +1,56 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { FiSearch } from 'react-icons/fi';
 import './SearchBar.css';
 
 export default function SearchBar() {
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
+  const location = useLocation();
 
-  // Navigate to search results
   const searchNavigate = useCallback((searchQuery) => {
     const trimmed = searchQuery.trim();
-    if (trimmed) {
-      navigate(`/search?q=${encodeURIComponent(trimmed)}`);
-    }
+
+    if (!trimmed) return;
+
+    navigate(`/search?q=${encodeURIComponent(trimmed)}`);
   }, [navigate]);
 
-  // Debounce navigation
+  // Debounced search
   useEffect(() => {
     if (!query.trim()) return;
-    const timer = setTimeout(() => searchNavigate(query), 600);
+
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams(location.search);
+      const currentQuery = params.get('q');
+
+      if (location.pathname === '/search' && currentQuery === query.trim()) {
+        return;
+      }
+
+      searchNavigate(query);
+    }, 600);
+
     return () => clearTimeout(timer);
-  }, [query, searchNavigate]);
+  }, [query, searchNavigate, location.pathname, location.search]);
 
-  // Handle input change
-  const handleChange = useCallback((e) => {
-    setQuery(e.target.value);
-  }, []);
-
-  // Handle Enter key for immediate search
-  const handleKeyDown = useCallback((e) => {
+  const handleKeyDown = (e) => {
     if (e.key === 'Enter') {
       searchNavigate(query);
     }
-  }, [query, searchNavigate]);
+  };
 
   return (
     <div className="search-bar">
       <FiSearch className="search-bar__icon" aria-hidden="true" />
+
       <input
-        type="text"
+        type="search"
         className="search-bar__input"
         placeholder="Search products..."
         value={query}
-        onChange={handleChange}
+        onChange={(e) => setQuery(e.target.value)}
         onKeyDown={handleKeyDown}
         aria-label="Search products"
       />

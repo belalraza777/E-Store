@@ -21,12 +21,12 @@ const orderDetailSchema = new mongoose.Schema(
                     required: true,
                     min: [1, "Quantity must be at least 1"],
                 },
-                price: {
+                price: {  // The price of the product at the time of the order
                     type: Number,
                     required: true,
                     min: [0, "Price cannot be negative"],
                 },
-                discount: {
+                discount: {  // The discount applied to the product at the time of the order
                     type: Number,
                     default: 0,
                     min: [0, "Discount cannot be negative"],

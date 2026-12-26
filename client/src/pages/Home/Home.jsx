@@ -52,8 +52,7 @@ export default function Home() {
       <aside className="home-notice" role="note">
         <FaInfoCircle aria-hidden="true" />
         <p>
-          <strong>Demo storefront:</strong> Browse products freely.
-          Online ordering is currently disabled.
+          <strong>Demo WebSite:</strong> This is only for Demo Website purposes. All products, prices, and availability are fictional and do not represent real items or transactions.
         </p>
       </aside>
 

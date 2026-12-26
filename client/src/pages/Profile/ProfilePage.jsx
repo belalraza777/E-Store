@@ -4,7 +4,8 @@ import ProfileInfo from "../../components/profile/ProfileInfo.jsx";
 import AddressManager from "../../components/profile/AddressManager.jsx";
 import ResetPassword from "../../components/profile/ResetPassword.jsx";
 import useProfileStore from "../../store/profileStore.js";
-import { FiUser, FiMapPin, FiLock } from "react-icons/fi";
+import { Link } from "react-router-dom";
+import { FiUser, FiMapPin, FiLock, FiPackage, FiArrowRight, FiHeart } from "react-icons/fi";
 import Skeleton from "../../components/ui/Skeleton/Skeleton.jsx";
 import Logout from "../../components/FunctionalBtn/Logout.jsx";
 import "./ProfilePage.css";
@@ -46,6 +47,27 @@ const ProfilePage = () => {
                     {profile?.role === 'admin' && <h3>ADMIN</h3>}
                 </div>
             </div>
+
+            {profile.role === "user" && (
+                <div className="profile-page__shortcuts">
+                    <Link to="/orders" className="profile-page__shortcut">
+                        <span className="profile-page__shortcut-icon"><FiPackage /></span>
+                        <span className="profile-page__shortcut-copy">
+                            <strong>My Orders</strong>
+                            <span>View your order history and track deliveries</span>
+                        </span>
+                        <FiArrowRight className="profile-page__shortcut-arrow" aria-hidden="true" />
+                    </Link>
+                    <Link to="/wishlist" className="profile-page__shortcut">
+                        <span className="profile-page__shortcut-icon"><FiHeart /></span>
+                        <span className="profile-page__shortcut-copy">
+                            <strong>My Wishlist</strong>
+                            <span>View products you have saved</span>
+                        </span>
+                        <FiArrowRight className="profile-page__shortcut-arrow" aria-hidden="true" />
+                    </Link>
+                </div>
+            )}
             
             {/* Main sections: personal info, address, security */}
             <div className="profile-page__sections">

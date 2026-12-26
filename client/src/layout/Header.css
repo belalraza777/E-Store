@@ -10,73 +10,39 @@
 }
 
 .site-header__inner {
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: var(--space-4) var(--space-4);
-  display: flex;
+  padding: var(--space-3) var(--space-6);
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
   gap: var(--space-4);
 }
 
 .site-header__brand {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
   min-width: 0;
 }
 
 .site-header__logo {
-  width: 85px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+  display: block;
+  width: 84px;
+  height: 42px;
+  object-fit: contain;
 }
 
-.site-header__search {
-  flex: 1 1 auto;
+.site-header__inner > .search-bar {
+  width: 100%;
   max-width: 520px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-}
-
-.site-header__search-input {
-  flex: 1 1 auto;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--color-text);
-  padding: var(--space-2) var(--space-3);
-}
-
-.site-header__search-btn {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-pill);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-panel);
-  border: 1px solid var(--color-border);
-  transition: background var(--transition-base), transform var(--transition-base);
-  color: var(--color-text);
-}
-
-.site-header__search-btn:hover {
-  transform: translateY(-1px);
-  background: color-mix(in oklab, var(--color-panel), var(--color-accent-soft) 18%);
+  min-width: 0;
+  justify-self: center;
 }
 
 .site-header__nav {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  justify-content: center;
 }
 
 .site-header__nav-link {
@@ -99,10 +65,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  justify-self: end;
 }
 
 .site-header__action {
-  height: 40px;
+  height: 44px;
   padding: 0 var(--space-3);
   border-radius: var(--radius-pill);
   border: 1px solid var(--color-border);
@@ -111,6 +78,9 @@
   align-items: center;
   gap: var(--space-2);
   color: var(--color-text);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
   transition: transform var(--transition-base), background var(--transition-base);
 }
 
@@ -140,39 +110,53 @@
   white-space: nowrap;
 }
 
-.site-header__menu-toggle {
-  width: var(--touch-target-min);
-  height: var(--touch-target-min);
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--color-border);
-  background: var(--color-panel);
+.site-header__mobile-nav {
+  display: none;
+}
+
+.site-header__mobile-nav-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 56px;
+  border-radius: var(--radius-lg);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  transition: color var(--transition-base), background var(--transition-base);
+}
+
+.site-header__nav-link:focus-visible,
+.site-header__action:focus-visible,
+.site-header__mobile-nav-link:focus-visible,
+.site-header__brand:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.site-header__mobile-nav-link:hover {
+  color: var(--color-text);
+  background: color-mix(in oklab, var(--color-surface), var(--color-accent-soft) 16%);
+}
+
+.site-header__mobile-nav-icon {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-text);
-  flex-shrink: 0;
 }
 
-.site-header__mobile-menu {
-  border-top: 1px solid var(--color-border);
-  background: var(--color-panel);
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  width: 100%;
-}
-
-.site-header__mobile-link {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-3);
-  border-radius: var(--radius-lg);
-  color: var(--color-text-secondary);
-  min-height: var(--touch-target-min);
-}
-
-.site-header__mobile-link:hover {
-  color: var(--color-text);
-  background: color-mix(in oklab, var(--color-surface), var(--color-accent-soft) 16%);
+.site-header__mobile-nav-icon .site-header__cart-badge {
+  position: absolute;
+  top: -8px;
+  right: -14px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10px;
 }
 
 .site-header__nav--desktop {
@@ -184,70 +168,72 @@
     display: flex;
   }
 
-  .site-header__menu-toggle {
-    display: none;
-  }
-
-  .site-header__mobile-menu {
+  .site-header__mobile-nav {
     display: none;
   }
 }
 
-/* Below 900px (mobile/tablet, no desktop nav): drop the logo entirely to
-   free up room, put the burger on the left and cart/sign-in on the right
-   of the same row, then let the search bar take its own full-width row
-   underneath instead of squeezing in next to everything else. */
+/* Keep search in the top header and pin mobile navigation to the bottom. */
 @media (max-width: 899px) {
+  .site-header__inner {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "brand ."
+      "search search";
+  }
+
   .site-header__brand {
-    display: none;
+    grid-area: brand;
   }
 
   .site-header__actions {
-    order: 1;
-    flex: 1 1 100%;
-    justify-content: flex-start;
+    display: none;
   }
 
-  .site-header__search {
-    order: 2;
-    flex: 1 1 100%;
-    max-width: 100%;
+  .site-header__inner > .search-bar {
+    grid-area: search;
+    max-width: none;
+    justify-self: stretch;
   }
 
-  /* Reorder the burger to the start of the row (DOM order is unchanged,
-     so focus/tab order still follows cart -> sign-in -> menu). */
-  .site-header__menu-toggle {
-    order: -1;
+  .site-header__mobile-nav {
+    position: fixed;
+    z-index: var(--z-fixed);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4) calc(var(--space-2) + var(--safe-area-bottom));
+    border-top: 1px solid var(--color-border);
+    background: color-mix(in oklab, var(--color-panel), transparent 6%);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 -4px 16px rgba(42, 34, 39, 0.08);
   }
 
-  /* Push everything from the first real child (the cart button) onward
-     to the right-hand end of the row, leaving the burger pinned left. */
-  .site-header__actions > :first-child {
-    margin-left: auto;
+  .user-layout-wrapper {
+    padding-bottom: calc(72px + var(--safe-area-bottom));
   }
 
-  /* Keep every tappable control in this row the same height so they sit
-     visually level with each other. */
-  .site-header__action,
-  .site-header__menu-toggle {
-    height: var(--touch-target-min);
+  .user-layout-wrapper--agent {
+    padding-bottom: 0;
+  }
+
+  .user-layout-wrapper--agent .site-header__mobile-nav {
+    display: none;
   }
 }
 
 @media (max-width: 640px) {
   .site-header__inner {
-    padding: var(--space-3);
+    padding: var(--space-3) var(--space-4);
     gap: var(--space-3);
   }
 
-  .site-header__search {
-    min-width: 0;
-    padding: var(--space-1) var(--space-2);
-  }
-
-  .site-header__search-input {
-    padding: var(--space-1) var(--space-2);
-    font-size: 16px; /* prevent iOS zoom */
+  .site-header__logo {
+    width: 72px;
+    height: 38px;
   }
 
   .site-header__action {
@@ -259,9 +245,9 @@
     display: none;
   }
 
-  .site-header__search-btn {
-    width: var(--touch-target-min);
-    height: var(--touch-target-min);
+  .site-header__mobile-nav {
+    padding-right: var(--space-2);
+    padding-left: var(--space-2);
   }
 }
 
