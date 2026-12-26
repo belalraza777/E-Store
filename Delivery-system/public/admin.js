@@ -1,275 +1,184 @@
-const TOKEN_KEY = "deliveryAdminToken";
+document.addEventListener("alpine:init", () => {
+    Alpine.data("adminApp", () => ({
+        tokenKey: "deliveryAdminToken",
+        signedIn: false,
+        saving: false,
+        loadingBoys: false,
+        loadingParcels: false,
+        busyId: null,
+        message: "",
+        messageType: "success",
+        loginId: "",
+        password: "",
+        activeTab: "boys",
+        newBoy: { name: "", phone: "", city: "", password: "" },
+        editingId: null,
+        editForm: {},
+        boys: [],
+        parcels: [],
+        boyCity: "",
+        parcelCity: "",
+        parcelStatus: "",
 
-const loginPanel = document.querySelector("#login-panel");
-const loginForm = document.querySelector("#login-form");
-const loginMessage = document.querySelector("#login-message");
-const adminPanel = document.querySelector("#admin-panel");
-const adminMessage = document.querySelector("#admin-message");
-const logoutButton = document.querySelector("#logout-button");
-const createBoyForm = document.querySelector("#create-boy-form");
-const boyList = document.querySelector("#boy-list");
-const boyCityFilter = document.querySelector("#boy-city-filter");
-const parcelList = document.querySelector("#parcel-list");
-const parcelStatusFilter = document.querySelector("#parcel-status-filter");
-const parcelCityFilter = document.querySelector("#parcel-city-filter");
+        init() {
+            this.signedIn = Boolean(sessionStorage.getItem(this.tokenKey));
+            if (this.signedIn) this.loadBoys();
+        },
 
-// Send an admin API request using the saved admin token.
-function adminApi(path, options = {}) {
-    return api(path, options, TOKEN_KEY, "/admin.html");
-}
+        notify(message, type = "success") {
+            this.message = message;
+            this.messageType = type;
+        },
 
-// Create a labeled input for the edit-delivery-person form.
-function createInput(name, labelText, value = "", type = "text", required = true) {
-    const label = document.createElement("label");
-    label.textContent = labelText;
-    const input = document.createElement("input");
-    input.name = name;
-    input.type = type;
-    input.value = value || "";
-    input.required = required;
-    label.append(input);
-    return { label, input };
-}
+        adminApi(path, options = {}) {
+            return window.api(path, options, this.tokenKey, "/admin.html");
+        },
 
-// Build the form used to edit a delivery person's details.
-function createBoyEditForm(boy) {
-    const form = document.createElement("form");
-    form.className = "edit-form";
-    const name = createInput("name", "Name", boy.name);
-    const phone = createInput("phone", "Phone", boy.phone, "tel");
-    const city = createInput("city", "City", boy.city);
-    const password = createInput("password", "New password (optional)", "", "password", false);
-    form.append(name.label, phone.label, city.label, password.label);
+        async login() {
+            this.saving = true;
+            try {
+                const result = await window.api("/auth/admin/login", {
+                    method: "POST",
+                    body: { loginId: this.loginId.trim(), password: this.password },
+                });
+                sessionStorage.setItem(this.tokenKey, result.token);
+                this.signedIn = true;
+                this.password = "";
+                await this.loadBoys();
+            } catch (error) {
+                this.notify(error.message, "error");
+            } finally {
+                this.saving = false;
+            }
+        },
 
-    const actions = document.createElement("div");
-    actions.className = "action-row";
-    const save = createTextElement("button", "button", "Save changes");
-    save.type = "submit";
-    const cancel = createTextElement("button", "button button--quiet", "Close");
-    cancel.type = "button";
-    cancel.addEventListener("click", () => form.remove());
-    actions.append(save, cancel);
-    form.append(actions);
+        selectTab(tab) {
+            this.activeTab = tab;
+            if (tab === "boys") this.loadBoys();
+            if (tab === "parcels") this.loadParcels();
+        },
 
-    form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const update = {
-            name: name.input.value.trim(),
-            phone: phone.input.value.trim(),
-            city: city.input.value.trim(),
-        };
-        if (password.input.value) update.password = password.input.value;
+        async loadBoys() {
+            this.loadingBoys = true;
+            const query = new URLSearchParams();
+            if (this.boyCity.trim()) query.set("city", this.boyCity.trim());
+            try {
+                const suffix = query.toString() ? `?${query}` : "";
+                this.boys = await this.adminApi(`/delivery-boys${suffix}`);
+            } catch (error) {
+                this.notify(error.message, "error");
+            } finally {
+                this.loadingBoys = false;
+            }
+        },
 
-        try {
-            await adminApi(`/delivery-boys/${encodeURIComponent(boy.id)}`, {
-                method: "PATCH",
-                body: update,
-            });
-            showMessage(adminMessage, "Delivery person updated.", "success");
-            await loadDeliveryBoys();
-        } catch (error) {
-            showMessage(adminMessage, error.message, "error");
-        }
-    });
-    return form;
-}
+        async loadParcels() {
+            this.loadingParcels = true;
+            const query = new URLSearchParams();
+            if (this.parcelStatus) query.set("status", this.parcelStatus);
+            if (this.parcelCity.trim()) query.set("city", this.parcelCity.trim());
+            try {
+                const suffix = query.toString() ? `?${query}` : "";
+                this.parcels = await this.adminApi(`/parcels${suffix}`);
+            } catch (error) {
+                this.notify(error.message, "error");
+            } finally {
+                this.loadingParcels = false;
+            }
+        },
 
-// Build one delivery-person card with edit and activate controls.
-function createBoyCard(boy) {
-    const card = document.createElement("article");
-    card.className = "card boy-card";
-    const heading = document.createElement("div");
-    heading.className = "card-heading";
-    const title = createTextElement("h3", "", boy.name);
-    const state = createTextElement(
-        "span",
-        `status-pill status-pill--${boy.isActive ? "active" : "inactive"}`,
-        boy.isActive ? "Active" : "Inactive"
-    );
-    heading.append(title, state);
-    card.append(heading);
+        async createBoy() {
+            this.saving = true;
+            try {
+                await this.adminApi("/delivery-boys", {
+                    method: "POST",
+                    body: this.newBoy,
+                });
+                this.newBoy = { name: "", phone: "", city: "", password: "" };
+                this.notify("Delivery person created.");
+                this.activeTab = "boys";
+                await this.loadBoys();
+            } catch (error) {
+                this.notify(error.message, "error");
+            } finally {
+                this.saving = false;
+            }
+        },
 
-    const details = document.createElement("div");
-    details.className = "details-grid";
-    addDetailLine(details, "Phone", boy.phone);
-    addDetailLine(details, "City", boy.city);
-    addDetailLine(details, "Duty", boy.isOnDuty ? "On duty" : "Off duty");
-    addDetailLine(details, "Open parcels", String(boy.openParcels || 0));
-    card.append(details);
+        editBoy(boy) {
+            this.editingId = boy.id;
+            this.editForm = { name: boy.name, phone: boy.phone, city: boy.city, password: "" };
+        },
 
-    const actions = document.createElement("div");
-    actions.className = "action-row";
-    const edit = createTextElement("button", "button button--quiet", "Edit details");
-    edit.type = "button";
-    const toggle = createTextElement(
-        "button",
-        boy.isActive ? "button button--danger" : "button",
-        boy.isActive ? "Deactivate" : "Activate"
-    );
-    toggle.type = "button";
-    toggle.addEventListener("click", async () => {
-        try {
-            await adminApi(`/delivery-boys/${encodeURIComponent(boy.id)}`, {
-                method: "PATCH",
-                body: { isActive: !boy.isActive },
-            });
-            showMessage(adminMessage, `Delivery person ${boy.isActive ? "deactivated" : "activated"}.`, "success");
-            await loadDeliveryBoys();
-        } catch (error) {
-            showMessage(adminMessage, error.message, "error");
-        }
-    });
-    const editForm = createBoyEditForm(boy);
-    editForm.hidden = true;
-    edit.addEventListener("click", () => {
-        editForm.hidden = !editForm.hidden;
-        if (!editForm.hidden) editForm.querySelector("input").focus();
-    });
-    actions.append(edit, toggle);
-    card.append(actions, editForm);
-    return card;
-}
+        async saveBoy(boy) {
+            this.busyId = boy.id;
+            const update = { ...this.editForm };
+            if (!update.password) delete update.password;
+            try {
+                await this.adminApi(`/delivery-boys/${encodeURIComponent(boy.id)}`, {
+                    method: "PATCH",
+                    body: update,
+                });
+                this.editingId = null;
+                this.notify("Delivery person updated.");
+                await this.loadBoys();
+            } catch (error) {
+                this.notify(error.message, "error");
+            } finally {
+                this.busyId = null;
+            }
+        },
 
-// Replace the delivery-person list with the latest results.
-function renderDeliveryBoys(boys) {
-    boyList.replaceChildren();
-    if (!boys.length) {
-        boyList.append(createTextElement("p", "empty-state", "No delivery people found."));
-        return;
-    }
-    for (const boy of boys) boyList.append(createBoyCard(boy));
-}
+        async toggleBoy(boy) {
+            this.busyId = boy.id;
+            try {
+                await this.adminApi(`/delivery-boys/${encodeURIComponent(boy.id)}`, {
+                    method: "PATCH",
+                    body: { isActive: !boy.isActive },
+                });
+                this.notify(`Delivery person ${boy.isActive ? "deactivated" : "activated"}.`);
+                await this.loadBoys();
+            } catch (error) {
+                this.notify(error.message, "error");
+            } finally {
+                this.busyId = null;
+            }
+        },
 
-// Load delivery people using the selected city filter.
-async function loadDeliveryBoys() {
-    const query = new URLSearchParams();
-    if (boyCityFilter.value.trim()) query.set("city", boyCityFilter.value.trim());
-    try {
-        const suffix = query.toString() ? `?${query}` : "";
-        const boys = await adminApi(`/delivery-boys${suffix}`);
-        renderDeliveryBoys(boys);
-    } catch (error) {
-        showMessage(adminMessage, error.message, "error");
-    }
-}
+        boyDetails(boy) {
+            return [
+                ["Phone", boy.phone],
+                ["City", boy.city],
+                ["Open parcels", boy.openParcels || 0],
+            ];
+        },
 
-// Build one parcel card with its details and status history.
-function createParcelCard(parcel) {
-    const card = document.createElement("article");
-    card.className = "card parcel-card-admin";
-    const heading = document.createElement("div");
-    heading.className = "card-heading";
-    heading.append(
-        createTextElement("h3", "", `Order ${parcel.orderId}`),
-        createTextElement("span", `status-pill status-pill--${parcel.status}`, formatStatus(parcel.status))
-    );
-    card.append(heading);
+        parcelDetails(parcel) {
+            return [
+                ["Customer", parcel.customerName],
+                ["Phone", parcel.customerPhone],
+                ["Address", `${parcel.address}, ${parcel.city}, ${parcel.postalCode}`],
+                ["COD amount", `₹${Number(parcel.codAmount || 0).toLocaleString("en-IN")}`],
+                ["Delivery person", parcel.deliveryBoy?.name || "Unassigned"],
+                ["Delivery phone", parcel.deliveryBoy?.phone || "—"],
+                ["Cash collected", parcel.codCollected ? "Yes" : "No"],
+                ...(parcel.failReason ? [["Failure reason", parcel.failReason]] : []),
+            ];
+        },
 
-    const details = document.createElement("div");
-    details.className = "details-grid";
-    addDetailLine(details, "Customer", parcel.customerName);
-    addDetailLine(details, "Phone", parcel.customerPhone);
-    addDetailLine(details, "Address", `${parcel.address}, ${parcel.city}, ${parcel.postalCode}`);
-    addDetailLine(details, "COD amount", `₹${Number(parcel.codAmount || 0).toLocaleString("en-IN")}`);
-    addDetailLine(details, "Delivery person", parcel.deliveryBoy?.name || "Unassigned");
-    addDetailLine(details, "Delivery phone", parcel.deliveryBoy?.phone || "—");
-    addDetailLine(details, "Cash collected", parcel.codCollected ? "Yes" : "No");
-    if (parcel.failReason) addDetailLine(details, "Failure reason", parcel.failReason);
-    card.append(details);
+        logout() {
+            sessionStorage.removeItem(this.tokenKey);
+            this.signedIn = false;
+            this.boys = [];
+            this.parcels = [];
+        },
 
-    card.append(createTextElement("h3", "timeline-title", "Parcel timeline"));
-    card.append(createTimeline(parcel.statusHistory));
-    return card;
-}
+        formatStatus(value) {
+            return window.formatStatus(value);
+        },
 
-// Replace the parcel list with the latest results.
-function renderParcels(parcels) {
-    parcelList.replaceChildren();
-    if (!parcels.length) {
-        parcelList.append(createTextElement("p", "empty-state", "No parcels match these filters."));
-        return;
-    }
-    for (const parcel of parcels) parcelList.append(createParcelCard(parcel));
-}
-
-// Load parcels using the selected status and city filters.
-async function loadParcels() {
-    const query = new URLSearchParams();
-    if (parcelStatusFilter.value) query.set("status", parcelStatusFilter.value);
-    if (parcelCityFilter.value.trim()) query.set("city", parcelCityFilter.value.trim());
-    try {
-        const suffix = query.toString() ? `?${query}` : "";
-        const parcels = await adminApi(`/parcels${suffix}`);
-        renderParcels(parcels);
-    } catch (error) {
-        showMessage(adminMessage, error.message, "error");
-    }
-}
-
-// Show the admin tools and load their current data.
-function showAdminPanel() {
-    loginPanel.hidden = true;
-    adminPanel.hidden = false;
-    logoutButton.hidden = false;
-    loadDeliveryBoys();
-    loadParcels();
-}
-
-// Sign the admin in and open the admin tools.
-loginForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    loginMessage.hidden = true;
-    const loginId = document.querySelector("#login-id").value.trim();
-    const password = document.querySelector("#password").value;
-    try {
-        const result = await api("/auth/admin/login", {
-            method: "POST",
-            body: { loginId, password },
-        });
-        sessionStorage.setItem(TOKEN_KEY, result.token);
-        loginForm.reset();
-        showAdminPanel();
-    } catch (error) {
-        showMessage(loginMessage, error.message, "error");
-    }
+        formatTime(value) {
+            return window.formatTime(value);
+        },
+    }));
 });
-
-// Create a delivery-person account from the form fields.
-createBoyForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const form = new FormData(createBoyForm);
-    const payload = {
-        name: form.get("name").trim(),
-        phone: form.get("phone").trim(),
-        city: form.get("city").trim(),
-        password: form.get("password"),
-    };
-    try {
-        await adminApi("/delivery-boys", { method: "POST", body: payload });
-        createBoyForm.reset();
-        showMessage(adminMessage, "Delivery person created.", "success");
-        await loadDeliveryBoys();
-    } catch (error) {
-        showMessage(adminMessage, error.message, "error");
-    }
-});
-
-// Clear the saved token and return to the admin sign-in form.
-logoutButton.addEventListener("click", () => {
-    sessionStorage.removeItem(TOKEN_KEY);
-    adminPanel.hidden = true;
-    logoutButton.hidden = true;
-    loginPanel.hidden = false;
-    boyList.replaceChildren();
-    parcelList.replaceChildren();
-});
-
-// Reload the lists when an admin refreshes or changes a filter.
-document.querySelector("#refresh-boys").addEventListener("click", loadDeliveryBoys);
-document.querySelector("#refresh-parcels").addEventListener("click", loadParcels);
-boyCityFilter.addEventListener("change", loadDeliveryBoys);
-parcelStatusFilter.addEventListener("change", loadParcels);
-parcelCityFilter.addEventListener("change", loadParcels);
-
-// Restore the admin view when an admin token is already saved.
-if (sessionStorage.getItem(TOKEN_KEY)) showAdminPanel();

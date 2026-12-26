@@ -8,89 +8,119 @@
     <link rel="stylesheet" href="/admin.css">
 </head>
 <body>
-    <main class="page">
-        <!-- The header links to the delivery-person page and sign-out control. -->
+    <main class="page" x-data="adminApp" x-init="init()">
         <header class="page-header">
             <div>
                 <p class="eyebrow">Delivery operations</p>
-                <h1>Admin panel</h1>
-                <p class="subtitle">Manage delivery people and monitor parcel progress.</p>
+                <h1>Admin dashboard</h1>
+                <p class="subtitle">Manage delivery people and track parcels in one place.</p>
             </div>
             <div class="header-actions">
-                <a class="link-button button--quiet" href="/boy.html">Delivery boy page</a>
-                <button id="logout-button" class="button button--quiet" type="button" hidden>Log out</button>
+                <a class="link-button button--quiet" href="/boy.html">Delivery Boy Page</a>
+                <button class="button button--quiet" type="button" x-cloak x-show="signedIn" @click="logout">Log out</button>
             </div>
         </header>
 
-        <!-- Admin signs in before managing delivery people and parcels. -->
-        <p id="login-message" class="message" role="status" aria-live="polite" hidden></p>
-        <section id="login-panel" class="panel login-panel">
+        <p class="message" role="status" aria-live="polite" x-cloak x-show="message"
+           :class="messageType === 'error' ? 'message--error' : 'message--success'"
+           x-text="message"></p>
+
+        <section class="panel login-panel" x-cloak x-show="!signedIn">
             <h2>Admin sign in</h2>
-            <form id="login-form" class="form-grid">
-                <label>
-                    Login ID
-                    <input id="login-id" autocomplete="username" required>
-                </label>
-                <label>
-                    Password
-                    <input id="password" type="password" autocomplete="current-password" required>
-                </label>
-                <button class="button" type="submit">Sign in</button>
+            <form class="form-grid" @submit.prevent="login">
+                <label>Login ID <input x-model="loginId" autocomplete="username" required></label>
+                <label>Password <input x-model="password" type="password" autocomplete="current-password" required></label>
+                <button class="button" type="submit" :disabled="saving" x-text="saving ? 'Signing in…' : 'Sign in'"></button>
             </form>
         </section>
 
-        <section id="admin-panel" hidden>
-            <p id="admin-message" class="message" role="status" aria-live="polite" hidden></p>
+        <section x-cloak x-show="signedIn">
+            <nav class="admin-nav" aria-label="Admin sections">
+                <button type="button" class="admin-nav__item" :class="{ 'is-active': activeTab === 'boys' }"
+                        :aria-pressed="activeTab === 'boys'" @click="selectTab('boys')">
+                    Delivery people <span x-text="boys.length"></span>
+                </button>
+                <button type="button" class="admin-nav__item" :class="{ 'is-active': activeTab === 'create' }"
+                        :aria-pressed="activeTab === 'create'" @click="selectTab('create')">
+                    Add delivery person
+                </button>
+                <button type="button" class="admin-nav__item" :class="{ 'is-active': activeTab === 'parcels' }"
+                        :aria-pressed="activeTab === 'parcels'" @click="selectTab('parcels')">
+                    Parcels <span x-text="parcels.length"></span>
+                </button>
+            </nav>
 
-            <!-- Admin can create accounts and manage existing delivery people. -->
-            <div class="two-column">
-                <section class="panel">
-                    <div class="section-heading">
-                        <div>
-                            <h2>Add delivery person</h2>
-                            <p>Create a login for a new delivery person.</p>
-                        </div>
-                    </div>
-                    <form id="create-boy-form" class="form-grid">
-                        <label>Name <input name="name" required></label>
-                        <label>Phone <input name="phone" type="tel" required></label>
-                        <label>City <input name="city" required></label>
-                        <label>Initial password <input name="password" type="password" required></label>
-                        <button class="button" type="submit">Create account</button>
-                    </form>
-                </section>
-
-                <section class="panel">
-                    <div class="section-heading">
-                        <div>
-                            <h2>Delivery people</h2>
-                            <p>Update account details or activate and deactivate accounts.</p>
-                        </div>
-                        <button id="refresh-boys" class="button button--quiet" type="button">Refresh</button>
-                    </div>
-                    <div class="data-controls">
-                        <label>
-                            Filter by city
-                            <input id="boy-city-filter" placeholder="All cities">
-                        </label>
-                    </div>
-                    <div id="boy-list" class="card-list section" aria-live="polite"></div>
-                </section>
-            </div>
-
-            <!-- The admin can filter all parcels and review their timelines. -->
-            <section class="section">
+            <section class="dashboard-section" x-show="activeTab === 'boys'">
                 <div class="section-heading">
-                    <div>
-                        <h2>All parcels</h2>
-                        <p>Current delivery statuses and event timelines.</p>
-                    </div>
-                    <button id="refresh-parcels" class="button button--quiet" type="button">Refresh</button>
+                    <div><h2>Delivery people</h2><p>View and update your delivery team.</p></div>
+                    <button class="button button--quiet" type="button" @click="loadBoys">Refresh</button>
                 </div>
                 <div class="panel data-controls">
-                    <label>
-                        Status
-                        <select id="parcel-status-filter">
+                    <label>Filter by city <input x-model="boyCity" @input.debounce.300ms="loadBoys" placeholder="All cities"></label>
+                </div>
+                <div class="card-list section" aria-live="polite">
+                    <p class="empty-state" x-show="loadingBoys">Loading delivery people…</p>
+                    <template x-for="boy in boys" :key="boy.id">
+                        <article class="card boy-card">
+                            <div class="card-heading">
+                                <h3 x-text="boy.name"></h3>
+                                <div class="boy-card__badges">
+                                    <span class="status-pill" :class="boy.isActive ? 'status-pill--active' : 'status-pill--inactive'"
+                                          x-text="boy.isActive ? 'Active' : 'Inactive'"></span>
+                                    <span class="duty-pill" :class="boy.isOnDuty ? 'duty-pill--on' : 'duty-pill--off'"
+                                          x-text="boy.isOnDuty ? 'On duty' : 'Off duty'"></span>
+                                </div>
+                            </div>
+                            <div class="details-grid">
+                                <template x-for="detail in boyDetails(boy)" :key="detail[0]">
+                                    <p class="detail-line"><strong x-text="detail[0] + ':'"></strong> <span x-text="detail[1]"></span></p>
+                                </template>
+                            </div>
+                            <div class="action-row">
+                                <button class="button button--quiet" type="button" @click="editBoy(boy)">Edit details</button>
+                                <button class="button" :class="boy.isActive ? 'button--danger' : ''" type="button"
+                                        :disabled="busyId === boy.id" @click="toggleBoy(boy)"
+                                        x-text="boy.isActive ? 'Deactivate' : 'Activate'"></button>
+                            </div>
+                            <form class="edit-form" x-show="editingId === boy.id" @submit.prevent="saveBoy(boy)">
+                                <label>Name <input x-model="editForm.name" required></label>
+                                <label>Phone <input x-model="editForm.phone" type="tel" required></label>
+                                <label>City <input x-model="editForm.city" required></label>
+                                <label>New password (optional) <input x-model="editForm.password" type="password"></label>
+                                <div class="action-row">
+                                    <button class="button" type="submit" :disabled="busyId === boy.id">Save changes</button>
+                                    <button class="button button--quiet" type="button" @click="editingId = null">Cancel</button>
+                                </div>
+                            </form>
+                        </article>
+                    </template>
+                    <p class="empty-state" x-show="!loadingBoys && !boys.length">No delivery people found.</p>
+                </div>
+            </section>
+
+            <section class="dashboard-section" x-cloak x-show="activeTab === 'create'">
+                <div class="section-heading">
+                    <div><h2>Add delivery person</h2><p>Create a login for a new member of the delivery team.</p></div>
+                </div>
+                <form class="panel form-grid create-form" @submit.prevent="createBoy">
+                    <label>Name <input x-model="newBoy.name" autocomplete="name" required></label>
+                    <label>Phone <input x-model="newBoy.phone" type="tel" autocomplete="tel" required></label>
+                    <label>City <input x-model="newBoy.city" required></label>
+                    <label>Initial password <input x-model="newBoy.password" type="password" autocomplete="new-password" required></label>
+                    <div class="action-row">
+                        <button class="button" type="submit" :disabled="saving" x-text="saving ? 'Creating…' : 'Create delivery person'"></button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="dashboard-section" x-cloak x-show="activeTab === 'parcels'">
+                <div class="section-heading">
+                    <div><h2>Parcels</h2><p>Review delivery status and parcel history.</p></div>
+                    <button class="button button--quiet" type="button" @click="loadParcels">Refresh</button>
+                </div>
+                <div class="panel data-controls">
+                    <label>Status
+                        <select x-model="parcelStatus" @change="loadParcels">
                             <option value="">All statuses</option>
                             <option value="assigned">Assigned</option>
                             <option value="out_for_delivery">Out for delivery</option>
@@ -98,16 +128,36 @@
                             <option value="failed">Failed</option>
                         </select>
                     </label>
-                    <label>
-                        City
-                        <input id="parcel-city-filter" placeholder="All cities">
-                    </label>
+                    <label>City <input x-model="parcelCity" @input.debounce.300ms="loadParcels" placeholder="All cities"></label>
                 </div>
-                <div id="parcel-list" class="card-list section" aria-live="polite"></div>
+                <div class="card-list section" aria-live="polite">
+                    <p class="empty-state" x-show="loadingParcels">Loading parcels…</p>
+                    <template x-for="parcel in parcels" :key="parcel._id">
+                        <article class="card parcel-card-admin">
+                            <div class="card-heading">
+                                <h3 x-text="'Order ' + parcel.orderId"></h3>
+                                <span class="status-pill" :class="'status-pill--' + parcel.status" x-text="formatStatus(parcel.status)"></span>
+                            </div>
+                            <div class="details-grid">
+                                <template x-for="detail in parcelDetails(parcel)" :key="detail[0]">
+                                    <p class="detail-line"><strong x-text="detail[0] + ':'"></strong> <span x-text="detail[1]"></span></p>
+                                </template>
+                            </div>
+                            <h3 class="timeline-title">Parcel timeline</h3>
+                            <ol class="timeline">
+                                <template x-for="event in parcel.statusHistory || []" :key="event.at + event.status">
+                                    <li class="timeline-item"><strong x-text="formatStatus(event.status)"></strong><time x-text="formatTime(event.at)"></time></li>
+                                </template>
+                            </ol>
+                        </article>
+                    </template>
+                    <p class="empty-state" x-show="!loadingParcels && !parcels.length">No parcels match these filters.</p>
+                </div>
             </section>
         </section>
     </main>
-    <script src="/common.js" defer></script>
-    <script src="/admin.js" defer></script>
+    <script defer src="/common.js"></script>
+    <script defer src="/admin.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
 </body>
 </html>

@@ -8,65 +8,100 @@
     <link rel="stylesheet" href="/boy.css">
 </head>
 <body>
-    <main class="page boy-page">
-        <!-- The header provides the delivery person's page title and sign-out button. -->
+    <main class="page boy-page" x-data="boyApp" x-init="init()">
         <header class="page-header">
             <div>
                 <p class="eyebrow">Delivery team</p>
                 <h1>My deliveries</h1>
                 <p class="subtitle">Manage your duty and update parcel progress.</p>
             </div>
-            <button id="logout-button" class="button button--quiet" type="button" hidden>Log out</button>
+            <button class="button button--quiet" type="button" x-cloak x-show="signedIn" @click="logout">Log out</button>
         </header>
 
-        <!-- Delivery people sign in with their phone number and password. -->
-        <p id="login-message" class="message" role="status" aria-live="polite" hidden></p>
-        <section id="login-panel" class="panel login-panel">
+        <p class="message" role="status" aria-live="polite" x-cloak x-show="message"
+           :class="messageType === 'error' ? 'message--error' : 'message--success'"
+           x-text="message"></p>
+
+        <section class="panel login-panel" x-cloak x-show="!signedIn">
             <h2>Delivery person sign in</h2>
-            <form id="login-form" class="form-grid">
-                <label>
-                    Phone
-                    <input id="phone" type="tel" autocomplete="username" required>
-                </label>
-                <label>
-                    Password
-                    <input id="password" type="password" autocomplete="current-password" required>
-                </label>
-                <button class="button" type="submit">Sign in</button>
+            <form class="form-grid" @submit.prevent="login">
+                <label>Phone <input x-model="phone" type="tel" autocomplete="username" required></label>
+                <label>Password <input x-model="password" type="password" autocomplete="current-password" required></label>
+                <button class="button" type="submit" :disabled="saving" x-text="saving ? 'Signing in…' : 'Sign in'"></button>
             </form>
         </section>
 
-        <!-- This panel shows the profile, duty switch, filters, and parcel list. -->
-        <section id="boy-panel" hidden>
-            <p id="boy-message" class="message" role="status" aria-live="polite" hidden></p>
+        <section x-cloak x-show="signedIn">
             <section class="panel profile-panel">
                 <div>
                     <p class="profile-label">Signed in as</p>
-                    <h2 id="boy-name">Delivery person</h2>
-                    <p id="boy-location" class="subtitle"></p>
+                    <h2 x-text="name"></h2>
+                    <p class="subtitle" x-text="`${city} · ${phone}`"></p>
                 </div>
-                <label class="duty-control" for="duty-toggle">
-                    <span id="duty-label">Off duty</span>
-                    <input id="duty-toggle" type="checkbox">
+                <label class="duty-control">
+                    <span x-text="onDuty ? 'On duty' : 'Off duty'"></span>
+                    <input type="checkbox" x-model="onDuty" @change="toggleDuty" :disabled="saving"
+                           :aria-label="onDuty ? 'Turn duty off' : 'Turn duty on'">
                     <span class="switch" aria-hidden="true"></span>
                 </label>
             </section>
 
             <div class="toolbar panel">
                 <label for="status-filter">Filter parcels</label>
-                <select id="status-filter">
+                <select id="status-filter" x-model="status" @change="loadParcels">
                     <option value="">All my parcels</option>
                     <option value="assigned">Assigned</option>
                     <option value="out_for_delivery">Out for delivery</option>
                     <option value="delivered">Delivered</option>
                     <option value="failed">Failed</option>
                 </select>
-                <button id="refresh-button" class="button button--quiet" type="button">Refresh</button>
+                <button class="button button--quiet" type="button" @click="openPanel">Refresh</button>
             </div>
-            <div id="parcel-list" class="parcel-list" aria-live="polite"></div>
+
+            <div class="parcel-list" aria-live="polite">
+                <p class="empty-state" x-show="loading">Loading parcels…</p>
+                <template x-for="parcel in parcels" :key="parcel._id">
+                    <article class="card boy-parcel-card">
+                        <div class="card-heading">
+                            <h3 x-text="'Order ' + parcel.orderId"></h3>
+                            <span class="status-pill" :class="'status-pill--' + parcel.status" x-text="formatStatus(parcel.status)"></span>
+                        </div>
+                        <div class="details-grid">
+                            <template x-for="detail in parcelDetails(parcel)" :key="detail[0]">
+                                <p class="detail-line"><strong x-text="detail[0] + ':'"></strong> <span x-text="detail[1]"></span></p>
+                            </template>
+                        </div>
+                        <h3 class="timeline-title">Parcel timeline</h3>
+                        <ol class="timeline">
+                            <template x-for="event in parcel.statusHistory || []" :key="event.at + event.status">
+                                <li class="timeline-item"><strong x-text="formatStatus(event.status)"></strong><time x-text="formatTime(event.at)"></time></li>
+                            </template>
+                        </ol>
+                        <div class="action-row" x-show="parcel.status === 'assigned'">
+                            <button class="button" type="button" :disabled="busyId === parcel._id"
+                                    @click="updateParcel(parcel, { status: 'out_for_delivery' })">Out for delivery</button>
+                        </div>
+                        <div class="action-row" x-show="parcel.status === 'out_for_delivery'">
+                            <label class="cash-check" x-show="parcel.codAmount > 0">
+                                <input type="checkbox" x-model="cashCollected[parcel._id]">
+                                <span>Cash collected</span>
+                            </label>
+                            <button class="button" type="button" :disabled="busyId === parcel._id || (parcel.codAmount > 0 && !cashCollected[parcel._id])"
+                                    @click="updateParcel(parcel, { status: 'delivered', cashCollected: Boolean(cashCollected[parcel._id]) })">Mark delivered</button>
+                        </div>
+                        <form class="action-row delivery-action failure-form" x-show="parcel.status === 'out_for_delivery'"
+                              @submit.prevent="updateParcel(parcel, { status: 'failed', failReason: String(failReasons[parcel._id] || '').trim() })">
+                            <label>Failure reason <input x-model="failReasons[parcel._id]" required placeholder="Explain why delivery failed"></label>
+                            <button class="button button--danger" type="submit" :disabled="busyId === parcel._id">Mark failed</button>
+                        </form>
+                    </article>
+                </template>
+                <p class="empty-state" x-show="!loading && !parcels.length">No parcels match this filter.</p>
+            </div>
         </section>
     </main>
-    <script src="/common.js" defer></script>
-    <script src="/boy.js" defer></script>
+    <script defer src="/common.js"></script>
+    <script defer src="/boy.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
 </body>
 </html>

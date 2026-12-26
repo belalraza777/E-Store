@@ -169,11 +169,15 @@ button:focus-visible {
 
 .parcel-list {
     display: grid;
-    gap: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
 }
 
 .parcel-card {
-    padding: 22px;
+    padding: 16px;
+    border-radius: 13px;
+    box-shadow: 0 4px 14px rgb(23 32 51 / 5%);
 }
 
 .parcel-heading {
@@ -181,22 +185,24 @@ button:focus-visible {
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    padding-bottom: 16px;
+    align-items: center;
+    padding-bottom: 10px;
     border-bottom: 1px solid #edf0f5;
 }
 
 .parcel-heading h2 {
     margin: 0;
     overflow-wrap: anywhere;
+    font-size: 17px;
 }
 
 .status-pill {
     flex: 0 0 auto;
-    padding: 6px 11px;
+    padding: 5px 9px;
     border-radius: 999px;
     background: #eaf0ff;
     color: #315fbd;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
     text-transform: capitalize;
 }
@@ -209,14 +215,16 @@ button:focus-visible {
 .parcel-details {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 24px;
-    margin: 18px 0;
+    gap: 7px 14px;
+    margin: 12px 0;
 }
 
 .detail-line {
     margin: 0;
     color: #536078;
     overflow-wrap: anywhere;
+    font-size: 13px;
+    line-height: 1.35;
 }
 
 .detail-line strong {
@@ -224,13 +232,13 @@ button:focus-visible {
 }
 
 .timeline-title {
-    margin: 18px 0 10px;
-    font-size: 14px;
+    margin: 12px 0 7px;
+    font-size: 13px;
 }
 
 .timeline {
     display: grid;
-    gap: 8px;
+    gap: 5px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -241,10 +249,10 @@ button:focus-visible {
     align-items: baseline;
     justify-content: space-between;
     gap: 12px;
-    padding: 9px 11px;
+    padding: 6px 9px;
     border-radius: 8px;
     background: #f7f9fc;
-    font-size: 13px;
+    font-size: 12px;
 }
 
 .timeline-item strong {
@@ -261,13 +269,25 @@ button:focus-visible {
     display: flex;
     align-items: end;
     flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 18px;
+    gap: 8px;
+    margin-top: 12px;
 }
 
 .parcel-actions label {
-    min-width: min(280px, 100%);
+    min-width: min(220px, 100%);
     flex: 1;
+}
+
+.parcel-card .button {
+    min-height: 36px;
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+.parcel-card input,
+.parcel-card select {
+    min-height: 38px;
+    padding: 8px 10px;
 }
 
 .message {
@@ -292,11 +312,22 @@ button:focus-visible {
 }
 
 .empty-state {
-    padding: 32px;
+    grid-column: 1 / -1;
+    padding: 22px;
     border: 1px dashed #cbd4e2;
     border-radius: 14px;
     color: #657187;
     text-align: center;
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+@media (max-width: 760px) {
+    .parcel-list {
+        grid-template-columns: 1fr;
+    }
 }
 
 @media (max-width: 640px) {
@@ -320,7 +351,7 @@ button:focus-visible {
 
     .parcel-card,
     .login-panel {
-        padding: 18px;
+        padding: 14px;
     }
 
     .parcel-details {
