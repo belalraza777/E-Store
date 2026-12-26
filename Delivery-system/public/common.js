@@ -30,11 +30,9 @@ async function api(path, options = {}, tokenKey = null, loginPage = "/") {
     return data;
 }
 
-// Show a message using safe text instead of HTML.
-function showMessage(element, message, type = "info") {
-    element.textContent = message;
-    element.className = `message${type === "info" ? "" : ` message--${type}`}`;
-    element.hidden = false;
+// Use a browser alert for delivery-panel feedback.
+function showMessage(_element, message) {
+    window.alert(message);
 }
 
 // Display a date in the user's local time.

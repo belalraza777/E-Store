@@ -43,11 +43,9 @@ async function api(path, options = {}, useToken = true) {
     return data;
 }
 
-// Show a message above the panel.
-function showMessage(element, message, type = "info") {
-    element.textContent = message;
-    element.className = `message${type === "info" ? "" : ` message--${type}`}`;
-    element.hidden = false;
+// Use a browser alert for staff feedback.
+function showMessage(_element, message) {
+    window.alert(message);
 }
 
 // Turn a date into text that is easy to read.
@@ -276,18 +274,18 @@ async function updateParcel(parcelId, update) {
     } catch (error) {
         showMessage(staffMessage, error.message, "error");
     }
+}
 
-    async function retryFailedDelivery(parcelId, deliveryBoyId) {
-        try {
-            await api(`/parcels/${encodeURIComponent(parcelId)}/retry-delivery`, {
-                method: "POST",
-                body: { deliveryBoyId },
-            });
-            const refreshed = await loadParcels();
-            if (refreshed) showMessage(staffMessage, "Delivery reassigned for another attempt.", "success");
-        } catch (error) {
-            showMessage(staffMessage, error.message, "error");
-        }
+async function retryFailedDelivery(parcelId, deliveryBoyId) {
+    try {
+        await api(`/parcels/${encodeURIComponent(parcelId)}/retry-delivery`, {
+            method: "POST",
+            body: { deliveryBoyId },
+        });
+        const refreshed = await loadParcels();
+        if (refreshed) showMessage(staffMessage, "Delivery reassigned for another attempt.", "success");
+    } catch (error) {
+        showMessage(staffMessage, error.message, "error");
     }
 }
 
