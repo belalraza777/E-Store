@@ -8,6 +8,7 @@ import * as paymentService from "../services/paymentService.js";
 import { deleteCachePattern } from "../utils/cache.js";
 import mongoose from "mongoose";
 import { cancelCourier } from "./courierService.js";
+import { getShippingFee } from "../config/shipping.js";
 
 /*
  * ORDER SERVICE
@@ -79,6 +80,7 @@ export const serializeOrder = (order) => {
    put the stock back and delete anything half-created.
    ===================================================== */
 export const createOrderLogic = async (userId, items, shippingAddress, paymentMethod) => {
+    const shippingFee = getShippingFee();
     // Pre-generate both ids (Order needs detail's id, OrderDetail needs order's id)
     const orderId = new mongoose.Types.ObjectId();
     const detailId = new mongoose.Types.ObjectId();
@@ -126,6 +128,7 @@ export const createOrderLogic = async (userId, items, shippingAddress, paymentMe
             subtotal += product.price * item.quantity;
             totalAmount += finalPrice * item.quantity;
         }
+        totalAmount += shippingFee;
 
         // 3. Create the Order and its OrderDetail
         order = await Order.create({
@@ -133,6 +136,7 @@ export const createOrderLogic = async (userId, items, shippingAddress, paymentMe
             user: userId,
             paymentMethod: paymentMethod.trim(),
             subtotal,
+            shippingFee,
             totalAmount,
             detail: detailId,
         });

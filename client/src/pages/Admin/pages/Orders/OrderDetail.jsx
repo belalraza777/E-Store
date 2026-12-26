@@ -118,9 +118,10 @@ export default function AdminOrderDetail() {
   }
 
   // Price calculations 
-  const subtotal = order?.subtotal; 
-  const discount = subtotal - order?.totalAmount;
-  const total = order?.totalAmount;
+  const subtotal = Number(order.subtotal) || 0;
+  const shippingFee = Number(order.shippingFee) || 0;
+  const total = Number(order.totalAmount) || 0;
+  const discount = Math.max(0, subtotal + shippingFee - total);
 
   return (
     <div className="admin-order-detail-page">
@@ -250,6 +251,7 @@ export default function AdminOrderDetail() {
         <OrderTotals
           subtotal={subtotal}
           discount={discount}
+          shippingFee={shippingFee}
           total={total}
         />
 

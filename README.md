@@ -242,6 +242,9 @@ GROQ_API_KEY=your_groq_api_key
 # Frontend URL
 FRONTEND_URL=http://localhost:5173
 
+# Flat shipping fee in INR (keep client/.env VITE_SHIPPING_FEE in sync)
+SHIPPING_FEE=30
+
 # E-Store to Courier
 COURIER_URL=http://localhost:3001
 COURIER_API_KEY=your_shared_courier_api_key
@@ -275,6 +278,7 @@ Create a `.env` file in `/client`:
 
 ```env
 VITE_API_URL=http://localhost:3000/api/v1
+VITE_SHIPPING_FEE=30
 VITE_RAZORPAY_KEY_ID=your_razorpay_key_id
 VITE_GOOGLE_FORM_URL=your_feedback_form_url
 ```

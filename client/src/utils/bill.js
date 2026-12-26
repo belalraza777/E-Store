@@ -61,6 +61,7 @@ function formatDate(date) {
  * @param {string} data.customerEmail
  * @param {Array<{name: string, quantity: number, price: number}>} data.products
  * @param {number} data.subtotal
+ * @param {number} [data.shippingFee]
  * @param {number} [data.discount] - total discount amount, if not derivable from subtotal/total
  * @param {number} [data.tax] - optional tax amount
  * @param {string} [data.taxLabel] - label for the tax line, e.g. "GST (18%)"
@@ -262,11 +263,12 @@ export function generateCustomerInvoice(data) {
 
   const subtotal = Number(data.subtotal) || 0;
   const total = Number(data.total) || 0;
+  const shippingFee = Number(data.shippingFee) || 0;
   const discount =
-    data.discount != null ? Number(data.discount) : Math.max(0, subtotal - total - (Number(data.tax) || 0));
+    data.discount != null ? Number(data.discount) : Math.max(0, subtotal + shippingFee - total - (Number(data.tax) || 0));
   const tax = Number(data.tax) || 0;
 
-  let totalsLines = 1; // subtotal always shown
+  let totalsLines = 2; // subtotal and shipping are always shown
   if (discount > 0) totalsLines += 1;
   if (tax > 0) totalsLines += 1;
   const totalsBoxHeight = totalsLines * 7 + 12;
@@ -287,6 +289,10 @@ export function generateCustomerInvoice(data) {
     doc.text(`-${formatCurrency(discount)}`, right - 4, ty, { align: "right" });
     ty += 7;
   }
+  doc.text("Shipping", totalsLabelX, ty, { align: "right" });
+  doc.text(shippingFee > 0 ? formatCurrency(shippingFee) : "FREE", right - 4, ty, { align: "right" });
+  ty += 7;
+
   if (tax > 0) {
     doc.text(data.taxLabel || "Tax", totalsLabelX, ty, { align: "right" });
     doc.text(formatCurrency(tax), right - 4, ty, { align: "right" });

@@ -80,6 +80,7 @@ export default function OrderDetail() {
   }
 
   const order = currentOrder;
+  const shippingFee = Number(order.shippingFee) || 0;
   const currentStepIndex = getCurrentStepIndex(order.orderStatus);
   const canCancelOrder = order.orderStatus !== 'cancelled' &&
     order.orderStatus !== 'delivered' &&
@@ -252,6 +253,12 @@ export default function OrderDetail() {
 
         {/* Order Summary Footer */}
         <div className="order-detail__items-footer">
+          <div className="order-detail__total">
+            <span className="order-detail__total-label">Shipping</span>
+            <span className="order-detail__total-amount">
+              {shippingFee ? `₹${shippingFee.toLocaleString('en-IN')}` : 'FREE'}
+            </span>
+          </div>
           <div className="order-detail__total">
             <span className="order-detail__total-label">Order Total</span>
             <span className="order-detail__total-amount">₹{Number(order.totalAmount).toLocaleString()}</span>

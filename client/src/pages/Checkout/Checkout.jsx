@@ -1,25 +1,25 @@
-// Checkout.jsx - Main Checkout page (composes CheckoutForm + OrderSummary)
+
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+
 import useCartStore from '../../store/cartStore.js';
 import useOrderStore from '../../store/orderStore.js';
 import { useAuth } from '../../context/authContext.jsx';
+
 import Skeleton from '../../components/ui/Skeleton/Skeleton.jsx';
 import CheckoutForm from './CheckoutForm.jsx';
-import OnlinePayment from '../../components/OnlinePayment/OnlinePayment.jsx';
 import OrderSummary from './OrderSummary.jsx';
+import OnlinePayment from '../../components/OnlinePayment/OnlinePayment.jsx';
+
 import './Checkout.css';
 
 export default function Checkout() {
   const navigate = useNavigate();
   const { user } = useAuth();
+
   const { cart, loading: cartLoading, fetchCart, clearCart } = useCartStore();
   const { createOrder } = useOrderStore();
-
-  const [submitting, setSubmitting] = useState(false);
-  const [orderPlaced, setOrderPlaced] = useState(false);
-  const [initialLoad, setInitialLoad] = useState(true);
 
   const [form, setForm] = useState({
     fullName: user?.name || '',
@@ -31,84 +31,135 @@ export default function Checkout() {
     paymentMethod: 'COD',
   });
 
-  // Redirect if cart is empty
+  const [submitting, setSubmitting] = useState(false);
+  const [initialLoad, setInitialLoad] = useState(true);
+  const [orderPlaced, setOrderPlaced] = useState(false);
+  const [createdOrderId, setCreatedOrderId] = useState(null);
+
+  // Shipping configuration
+  const shippingFeeConfig = import.meta.env.VITE_SHIPPING_FEE ?? '30';
+  const shippingFee = /^\d+(?:\.\d{1,2})?$/.test(shippingFeeConfig)
+    ? Number(shippingFeeConfig)
+    : null;
+
+  const pricingReady = shippingFee !== null;
+
+  // Fetch cart
   useEffect(() => {
     fetchCart().finally(() => setInitialLoad(false));
-  }, []);
+  }, [fetchCart]);
 
-  // Redirect if cart is empty after initial load
+  // Redirect when cart is empty
   useEffect(() => {
-    if (!initialLoad && !orderPlaced && !cartLoading && (!cart || cart.items?.length === 0)) {
+    if (!initialLoad && !cartLoading && !orderPlaced &&
+        (!cart || cart.items?.length === 0)) {
       toast.error('Your cart is empty');
       navigate('/cart');
     }
-  }, [cart, cartLoading, navigate, initialLoad, orderPlaced]);
+  }, [initialLoad, cartLoading, cart, orderPlaced, navigate]);
 
-  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  // Cart pricing
+  const originalTotal = cart?.totalPrice || 0;
+  const discountedTotal = cart?.totalDiscountPrice || cart?.totalPrice || 0;
+  const discountAmount = originalTotal - discountedTotal;
 
-  // State to hold created order ID for Online Payment
-  const [createdOrderId, setCreatedOrderId] = useState(null);
+  const handleChange = (e) => {
+    setForm(prev => ({
+      ...prev,
+      [e.target.name]: e.target.value,
+    }));
+  };
 
-  // Handle form submission Main fn controlling order placement
+  // Validate checkout form
+  const validateForm = () => {
+    if (!pricingReady) {
+      toast.error('Set a valid VITE_SHIPPING_FEE in the client environment');
+      return false;
+    }
+
+    const requiredFields = [
+      form.fullName,
+      form.phone,
+      form.address,
+      form.city,
+      form.postalCode,
+    ];
+
+    if (requiredFields.some(value => !value.trim())) {
+      toast.error('Please fill all required fields');
+      return false;
+    }
+
+    return true;
+  };
+
+  // Prepare order payload
+  const getOrderData = () => ({
+    items: cart.items.map(item => ({
+      product: item.product._id,
+      quantity: item.quantity,
+    })),
+    shippingAddress: {
+      address: `${form.fullName}, ${form.phone}\n${form.address}`,
+      city: form.city,
+      postalCode: form.postalCode,
+      country: form.country,
+    },
+    paymentMethod: form.paymentMethod,
+  });
+
+  // Handle COD order success
+  const handleOrderSuccess = () => {
+    setOrderPlaced(true);
+    clearCart();
+    navigate('/orders');
+  };
+
+  // Handle online payment success
+  const handlePaymentSuccess = () => {
+    handleOrderSuccess();
+    toast.success('Payment successful! Order placed.');
+  };
+
+  const handlePaymentFailure = (message) => {
+    toast.error(message || 'Payment failed. Please try again.');
+    setCreatedOrderId(null);
+  };
+
+  // Create order
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (submitting) return;
 
-    // Validate form
-    if (!form.fullName || !form.phone || !form.address || !form.city || !form.postalCode) {
-      toast.error('Please fill all required fields');
-      return;
-    }
-    const orderData = {
-      items: cart.items.map(item => ({ product: item.product._id, quantity: item.quantity })),
-      shippingAddress: {
-        address: `${form.fullName}, ${form.phone}\n${form.address}`,
-        city: form.city,
-        postalCode: form.postalCode,
-        country: form.country,
-      },
-      paymentMethod: form.paymentMethod,
-    };
+    if (submitting || !validateForm()) return;
 
     setSubmitting(true);
 
     try {
-      // Create order on backend
-      const result = await createOrder(orderData); // <-- your original orderData untouched
-      setSubmitting(false);
+      const result = await createOrder(getOrderData());
 
       if (!result.success) {
         toast.error(result.message || 'Failed to create order');
         return;
       }
 
-      // Order placed for COD
       if (form.paymentMethod === 'COD') {
-        setOrderPlaced(true);
-        clearCart();
+        handleOrderSuccess();
         toast.success('Order placed successfully!');
-        navigate('/orders');
+        return;
       }
-      // Order created for Online Payment
-      else if (form.paymentMethod === 'Online') {
-        if (result.data && result.data._id) {
-          // Trigger OnlinePayment component
-          setCreatedOrderId(result.data._id);
-        } else {
-          toast.error(result.message || 'Failed to create order for payment');
-        }
+
+      if (result.data?._id) {
+        setCreatedOrderId(result.data._id);
+      } else {
+        toast.error('Failed to create order for payment');
       }
-    } catch (err) {
-      console.error(err);
-      setSubmitting(false);
+    } catch (error) {
+      console.error(error);
       toast.error('Something went wrong');
+    } finally {
+      setSubmitting(false);
     }
   };
-
-
-  const originalTotal = cart?.totalPrice || 0;
-  const discountedTotal = cart?.totalDiscountPrice || cart?.totalPrice || 0;
-  const discountAmount = originalTotal - discountedTotal;
 
   if (cartLoading) {
     return (
@@ -123,41 +174,33 @@ export default function Checkout() {
   return (
     <div className="checkout-page">
       <h1>Checkout</h1>
+
       <div className="checkout-page__container">
-        {/* Form Section */}
         <CheckoutForm
           form={form}
           handleChange={handleChange}
           handleSubmit={handleSubmit}
           submitting={submitting}
+          pricingReady={pricingReady}
         />
 
-        {/* Online Payment Section */}
         {form.paymentMethod === 'Online' && createdOrderId && (
           <OnlinePayment
             orderId={createdOrderId}
             amount={discountedTotal}
             user={user}
             submitting={submitting}
-            onSuccess={() => {
-              setOrderPlaced(true);
-              clearCart();
-              toast.success('Payment successful! Order placed.');
-              navigate('/orders');
-            }}
-            onFailure={(message) => {
-              toast.error(message || 'Payment failed. Please try again.');
-              setCreatedOrderId(null);
-            }}
+            onSuccess={handlePaymentSuccess}
+            onFailure={handlePaymentFailure}
           />
         )}
 
-        {/* Order Summary Section */}
         <OrderSummary
           cart={cart}
           originalTotal={originalTotal}
           discountedTotal={discountedTotal}
           discountAmount={discountAmount}
+          shippingFee={shippingFee}
         />
       </div>
     </div>

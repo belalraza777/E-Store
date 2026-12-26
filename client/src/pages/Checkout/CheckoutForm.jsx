@@ -1,7 +1,7 @@
 // CheckoutForm.jsx - Handles shipping address and payment method in one form
 import React from 'react';
 
-export default function CheckoutForm({ form, handleChange, handleSubmit, submitting }) {
+export default function CheckoutForm({ form, handleChange, handleSubmit, submitting, pricingReady }) {
   return (
     <form className="checkout-page__form-section" onSubmit={handleSubmit}>
       {/* Shipping Address Section */}
@@ -113,8 +113,8 @@ export default function CheckoutForm({ form, handleChange, handleSubmit, submitt
       </div>
 
       {/* Place Order Button */}
-      <button type="submit" className="checkout-page__place-order-btn" disabled={submitting}>
-        {submitting ? 'Placing Order...' : 'Place Order'}
+      <button type="submit" className="checkout-page__place-order-btn" disabled={submitting || !pricingReady}>
+        {submitting ? 'Placing Order...' : pricingReady ? 'Place Order' : 'Shipping unavailable'}
       </button>
     </form>
   );

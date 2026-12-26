@@ -96,7 +96,12 @@ export default function Cart() {
   const discountedTotal = cart.totalDiscountPrice || 0;
   const discountAmount = originalTotal - discountedTotal;
   const subtotal = discountedTotal;
-  const total = subtotal;
+  const shippingFeeConfig = import.meta.env.VITE_SHIPPING_FEE ?? '30';
+  const shippingFee = /^\d+(?:\.\d{1,2})?$/.test(shippingFeeConfig)
+    ? Number(shippingFeeConfig)
+    : null;
+  const pricingReady = shippingFee !== null;
+  const total = pricingReady ? subtotal + shippingFee : null;
 
   return (
     <div className="cart-page">
@@ -224,7 +229,9 @@ export default function Cart() {
             {/* Shipping info */}
             <div className="cart-page__summary-row cart-page__summary-row--shipping">
               <span>Shipping</span>
-              <span className="free">FREE</span>
+              <span className={shippingFee === 0 ? 'free' : undefined}>
+                {pricingReady ? (shippingFee === 0 ? 'FREE' : `₹${shippingFee.toFixed(2)}`) : 'Unavailable'}
+              </span>
             </div>
 
             <div className="cart-page__summary-divider"></div>
@@ -232,12 +239,12 @@ export default function Cart() {
             {/* Total amount */}
             <div className="cart-page__summary-row cart-page__summary-row--total">
               <span>Total</span>
-              <span>₹{total.toFixed(2)}</span>
+              <span>{pricingReady ? `₹${total.toFixed(2)}` : '—'}</span>
             </div>
 
             {/* Checkout button */}
-            <button onClick={handleCheckout} className="cart-page__checkout-btn">
-              Proceed to Checkout
+            <button onClick={handleCheckout} className="cart-page__checkout-btn" disabled={!pricingReady}>
+              {pricingReady ? 'Proceed to Checkout' : 'Shipping unavailable'}
             </button>
 
             {/* Continue shopping link */}
@@ -247,7 +254,7 @@ export default function Cart() {
 
             {/* Cart Info - benefits */}
             <div className="cart-page__cart-info">
-              <p>✓ Free shipping on all orders</p>
+              <p>✓ Shipping charge included in total</p>
               <p>✓ Secure checkout</p>
             </div>
           </div>

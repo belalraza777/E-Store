@@ -2,7 +2,10 @@
 import React from 'react';
 import { FiLock } from 'react-icons/fi';
 
-export default function OrderSummary({ cart, originalTotal, discountedTotal, discountAmount }) {
+export default function OrderSummary({ cart, originalTotal, discountedTotal, discountAmount, shippingFee }) {
+  const pricingReady = Number.isFinite(shippingFee);
+  const total = pricingReady ? discountedTotal + shippingFee : null;
+
   return (
     <div className="checkout-page__summary">
       <h2>Order Summary</h2>
@@ -40,11 +43,13 @@ export default function OrderSummary({ cart, originalTotal, discountedTotal, dis
         )}
         <div className="checkout-page__row">
           <span>Shipping</span>
-          <span style={{ color: 'var(--success)' }}>FREE</span>
+          <span style={{ color: shippingFee === 0 ? 'var(--success)' : undefined }}>
+            {pricingReady ? (shippingFee === 0 ? 'FREE' : `₹${shippingFee.toLocaleString('en-IN')}`) : 'Unavailable'}
+          </span>
         </div>
         <div className="checkout-page__row checkout-page__row--total">
           <span>Total</span>
-          <span>₹{discountedTotal.toLocaleString('en-IN')}</span>
+          <span>{pricingReady ? `₹${total.toLocaleString('en-IN')}` : '—'}</span>
         </div>
       </div>
 

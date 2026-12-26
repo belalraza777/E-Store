@@ -7,6 +7,9 @@ export function getInvoiceData(order) {
   // Payment state must come from the persisted order.  Do not infer it from
   // the payment method: COD and an unfinished online payment are both unpaid.
   const paymentStatus = String(order.paymentStatus || 'pending').toLowerCase();
+  const subtotal = Number(order.subtotal) || order.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const shippingFee = Number(order.shippingFee) || 0;
+  const total = Number(order.totalAmount) || 0;
 
   return {
     storeName: 'E-Store',
@@ -20,8 +23,10 @@ export function getInvoiceData(order) {
       quantity: item.quantity,
       price: Number(item.discount || item.price)
     })),
-    subtotal: order.subtotal || order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0),
-    total: order.totalAmount,
+    subtotal,
+    shippingFee,
+    discount: Math.max(0, subtotal + shippingFee - total),
+    total,
     paymentMethod: order.paymentMethod,
     status: paymentStatus,
     orderDate: order.createdAt

@@ -35,6 +35,13 @@ const orderSchema = new mongoose.Schema(
             required: true,
         },
 
+        shippingFee: {
+            type: Number,
+            required: true,
+            default: 0,
+            min: 0,
+        },
+
         totalAmount: {
             type: Number,
             required: true,

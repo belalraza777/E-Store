@@ -3,7 +3,7 @@
 import React from 'react';
 import { FiDollarSign } from 'react-icons/fi';
 
-export default function OrderTotals({ subtotal, discount, total }) {
+export default function OrderTotals({ subtotal, discount, shippingFee, total }) {
   return (
     <section className="admin-order-detail-page__card admin-order-detail-page__card--full-width">
       <div className="admin-order-detail-page__card-header">
@@ -25,6 +25,13 @@ export default function OrderTotals({ subtotal, discount, total }) {
             <span className="admin-order-detail-page__total-label">Discount</span>
             <span className="admin-order-detail-page__total-amount admin-order-detail-page__total-amount--discount">
               -₹{discount.toLocaleString('en-IN')}
+            </span>
+          </div>
+
+          <div className="admin-order-detail-page__total-row">
+            <span className="admin-order-detail-page__total-label">Shipping</span>
+            <span className="admin-order-detail-page__total-amount">
+              {shippingFee ? `₹${shippingFee.toLocaleString('en-IN')}` : 'FREE'}
             </span>
           </div>
 
