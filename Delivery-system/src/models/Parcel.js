@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 const parcelSchema = new mongoose.Schema(
     {
         orderId: { type: String, required: true, unique: true, trim: true },
+        deliveryCode: { type: String, trim: true, select: false },
         customerName: { type: String, required: true, trim: true },
         customerPhone: { type: String, required: true, trim: true },
         address: { type: String, required: true, trim: true },
@@ -34,5 +35,6 @@ const parcelSchema = new mongoose.Schema(
 );
 
 parcelSchema.index({ deliveryBoy: 1, status: 1 });
+parcelSchema.index({ deliveryCode: 1 }, { unique: true, sparse: true });
 
 export default mongoose.model("Parcel", parcelSchema);

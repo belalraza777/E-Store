@@ -40,6 +40,17 @@ button {
     margin-bottom: 24px;
 }
 
+.connection-status {
+    display: inline-block;
+    margin-right: .75rem;
+    padding: .35rem .6rem;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+    font-size: .82rem;
+    font-weight: 700;
+}
+
 .eyebrow {
     margin: 0 0 8px;
     color: #315fbd;
@@ -371,5 +382,33 @@ button:focus-visible {
     .parcel-actions,
     .parcel-actions .button {
         width: 100%;
+    }
+}
+
+.print-label {
+    display: grid;
+    width: 320px;
+    justify-items: center;
+    gap: 12px;
+    padding: 18px;
+    border: 1px solid #000;
+    background: #fff;
+    color: #000;
+    text-align: center;
+}
+
+.print-label svg {
+    width: 240px;
+    height: 240px;
+}
+
+@media print {
+    body > :not(.print-label) {
+        display: none !important;
+    }
+    .print-label {
+        display: grid;
+        margin: 0;
+        border: 0;
     }
 }

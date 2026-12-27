@@ -66,7 +66,9 @@ export default function AdminOrders() {
   const canSendToCourier = (order) =>
     order.orderStatus === 'placed' &&
     (order.paymentMethod === 'COD' || order.paymentStatus === 'paid') &&
-    ['none', 'failed'].includes(order.courierStatus || 'none');
+    !order.shipmentStatus &&
+    order.courierStatus === 'none' &&
+    order.shipmentSendStatus !== 'sent';
 
   const formatStatus = (status) => status?.replace(/_/g, ' ') || 'unknown';
   const formatCourierStatus = (status) =>
@@ -248,8 +250,10 @@ export default function AdminOrders() {
                       </td>
                       <td>
                         <div className="admin-orders-page__cell-stack">
-                          <span className="admin-orders-page__cell-secondary">Courier: {formatCourierStatus(order.courierStatus)}</span>
-                          <span className="admin-orders-page__cell-secondary">Delivery: {formatStatus(order.deliveryStatus || 'pending')}</span>
+                          <span className="admin-orders-page__cell-secondary">
+                            Logistics: {formatStatus(order.shipmentStatus || (order.shipmentSendStatus === 'failed' ? 'send_failed' : 'not_sent'))}
+                          </span>
+                          {order.pickupCode && <span className="admin-orders-page__cell-secondary">Pickup code: {order.pickupCode}</span>}
                         </div>
                       </td>
                       <td>

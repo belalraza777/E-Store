@@ -35,6 +35,8 @@ const orderDetailSchema = new mongoose.Schema(
         ],
 
         shippingAddress: {
+            name: { type: String, trim: true, maxlength: 100 },
+            phone: { type: String, trim: true, maxlength: 20 },
             address: { type: String, trim: true, lowercase: true },
             city: { type: String, trim: true, lowercase: true },
             postalCode: { type: String, trim: true, lowercase: true },
@@ -59,15 +61,29 @@ const orderDetailSchema = new mongoose.Schema(
 
         cancelReason: { type: String, trim: true },
 
-        statusHistory: [//save the status history of the order
-            {
-                _id: false,
-                status: { type: String, required: true },
-                at: { type: Date, default: Date.now },
-            },
-        ],
-
-        courierId: { type: String, trim: true },
+        shipmentStatus: {
+            type: String,
+            enum: [
+                "created",
+                "pickup_assigned",
+                "picked_up",
+                "at_warehouse",
+                "packed",
+                "delivery_assigned",
+                "out_for_delivery",
+                "failed",
+                "delivered",
+                "cancelled",
+            ],
+            default: null,
+        },
+        pickupCode: { type: String, trim: true },// Code provided by the courier for pickup verification
+        shipmentSendStatus: {
+            type: String,
+            enum: ["pending", "sent", "failed"],
+            default: "pending",
+        },
+        courierId: { type: String, trim: true },// ID provided by the courier for tracking purposes
         courierStatus: {
             type: String,
             enum: ["none", "received", "packed", "handed_over", "failed"],
@@ -85,5 +101,6 @@ const orderDetailSchema = new mongoose.Schema(
 );
 
 orderDetailSchema.index({ "shippingAddress.city": 1 });
+orderDetailSchema.index({ pickupCode: 1 }, { sparse: true });
 
 export default mongoose.model("OrderDetail", orderDetailSchema);

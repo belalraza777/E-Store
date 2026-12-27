@@ -9,6 +9,7 @@ import { deleteCachePattern } from "../utils/cache.js";
 import mongoose from "mongoose";
 import { cancelCourier } from "./courierService.js";
 import { getShippingFee } from "../config/shipping.js";
+import { addOrderStatusLog, attachOrderStatusLogs } from "./orderStatusLogService.js";
 
 /*
  * ORDER SERVICE
@@ -56,7 +57,7 @@ const restoreStock = async (items) => {
    Order and OrderDetail are stored separately, but the API returns
    them as ONE flat object, so the frontend never sees the split.
    ===================================================== */
-export const serializeOrder = (order) => {
+export const serializeOrder = (order, { includePickupCode = false } = {}) => {
     const data = order.toObject ? order.toObject() : order;
     if (!data.detail || typeof data.detail !== "object") return data;
 
@@ -64,11 +65,13 @@ export const serializeOrder = (order) => {
     const { order: _o, _id: _id, createdAt: _c, updatedAt: _u, ...detail } = data.detail;
 
     // Timeline sorted oldest to newest
-    const statusHistory = [...(detail.statusHistory || [])].sort(
+    const statusHistory = [...(data.statusHistory || detail.statusHistory || [])].sort(
         (a, b) => new Date(a.at) - new Date(b.at)
     );
 
-    return { ...data, ...detail, statusHistory };
+    const serialized = { ...data, ...detail, statusHistory };
+    if (!includePickupCode) delete serialized.pickupCode;
+    return serialized;
 };
 
 
@@ -145,8 +148,8 @@ export const createOrderLogic = async (userId, items, shippingAddress, paymentMe
             order: orderId,
             items: orderItems,
             shippingAddress,
-            statusHistory: [{ status: "placed", at: order.createdAt }],
         });
+        await addOrderStatusLog(orderId, "placed", "customer", { at: order.createdAt });
     } catch (error) {
         // Undo: give the stock back and remove anything half-created
         try {
@@ -182,7 +185,7 @@ export const createOrderLogic = async (userId, items, shippingAddress, paymentMe
         console.error("Clearing cart failed:", err);
     }
 
-    return serializeOrder(order);
+    return serializeOrder(await attachOrderStatusLogs(order));
 };
 
 
@@ -194,7 +197,8 @@ export const getMyOrdersLogic = async (userId) => {
         .populate(ORDER_POPULATE)
         .sort({ createdAt: -1 });
 
-    return orders.map(serializeOrder);
+    const ordersWithLogs = await attachOrderStatusLogs(orders);
+    return ordersWithLogs.map(serializeOrder);
 };
 
 
@@ -214,7 +218,7 @@ export const getOrderByIdLogic = async (orderId, userId) => {
         throw httpError(403, "Not authorized to view this order");
     }
 
-    return serializeOrder(order);
+    return serializeOrder(await attachOrderStatusLogs(order));
 };
 
 
@@ -237,12 +241,15 @@ export const cancelOrderLogic = async (orderId, userId, reason) => {
     if (order.orderStatus === "delivered") throw httpError(400, "Cannot cancel delivered order");
 
     // A parcel that is already with delivery cannot be recalled
-    if (order.detail.courierStatus === "handed_over") {
-        throw httpError(400, "Cannot cancel order after it has been handed to the courier");
+    if (
+        ["picked_up", "at_warehouse", "packed", "delivery_assigned", "out_for_delivery", "failed", "delivered"]
+            .includes(order.detail.shipmentStatus)
+    ) {
+        throw httpError(400, "Cannot cancel order after the pickup person has collected it");
     }
 
     // 2. Tell the courier first. If this fails, nothing has changed yet.
-    if (order.detail.courierStatus !== "none") {
+    if (order.detail.shipmentStatus) {
         await cancelCourier(order._id);
     }
 
@@ -257,15 +264,15 @@ export const cancelOrderLogic = async (orderId, userId, reason) => {
 
     // 4. Save the reason and the timeline entry
     order.detail.cancelReason = cancelReason;
-    order.detail.statusHistory.push({ status: "cancelled", at: new Date() });
     await order.detail.save();
+    await addOrderStatusLog(order._id, "cancelled", "customer");
 
     // 5. Put the stock back
     await restoreStock(order.detail.items);
 
     // Build the response now
     await order.populate(ORDER_POPULATE);
-    const response = serializeOrder(order);
+    const response = serializeOrder(await attachOrderStatusLogs(order));
 
     // 6. Refund online paid orders in the background.
     //    A refund failure must not undo the cancellation.
@@ -287,4 +294,4 @@ export const cancelOrderLogic = async (orderId, userId, reason) => {
     }
 
     return response;
-}; 
+};

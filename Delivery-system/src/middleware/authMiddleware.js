@@ -9,7 +9,8 @@ const getTokenPayload = (req) => {
 };
 
 export const requireApiKey = (req, res, next) => {
-    if (!process.env.COURIER_API_KEY || req.headers["x-api-key"] !== process.env.COURIER_API_KEY) {
+    const apiKey = process.env.DELIVERY_API_KEY || process.env.COURIER_API_KEY;
+    if (!apiKey || req.headers["x-api-key"] !== apiKey) {
         return res.status(401).json({ message: "Invalid API key" });
     }
 

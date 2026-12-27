@@ -22,6 +22,9 @@ export const adminLogin = (req, res) => {
     ) {
         return res.status(401).json({ message: "Invalid credentials" });
     }
+    if (!process.env.JWT_SECRET) {
+        return res.status(503).json({ message: "Admin login is not configured" });
+    }
 
     const token = jwt.sign({ role: "admin" }, process.env.JWT_SECRET, { expiresIn: "12h" });
     return res.status(200).json({ token });
@@ -36,6 +39,9 @@ export const boyLogin = async (req, res, next) => {
 
         if (!boy || !passwordMatches || !boy.isActive) {
             return res.status(401).json({ message: "Invalid credentials" });
+        }
+        if (!process.env.JWT_SECRET) {
+            return res.status(503).json({ message: "Boy login is not configured" });
         }
 
         const token = jwt.sign(

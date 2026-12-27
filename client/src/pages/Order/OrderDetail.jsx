@@ -82,9 +82,11 @@ export default function OrderDetail() {
   const order = currentOrder;
   const shippingFee = Number(order.shippingFee) || 0;
   const currentStepIndex = getCurrentStepIndex(order.orderStatus);
+  const shipmentStatus = order.shipmentStatus || order.courierStatus || 'none';
   const canCancelOrder = order.orderStatus !== 'cancelled' &&
     order.orderStatus !== 'delivered' &&
-    order.courierStatus !== 'handed_over';
+    !['picked_up', 'at_warehouse', 'packed', 'delivery_assigned', 'out_for_delivery', 'failed', 'delivered', 'handed_over']
+      .includes(shipmentStatus);
 
   return (
     <div className="order-detail">
@@ -173,6 +175,8 @@ export default function OrderDetail() {
         <div className="order-detail__card">
           <h3 className="order-detail__card-title">Shipping Address</h3>
           <p>
+            {order.shippingAddress?.name && <><span className="order-detail__highlight">{order.shippingAddress.name}</span><br /></>}
+            {order.shippingAddress?.phone && <><a href={`tel:${order.shippingAddress.phone}`}>{order.shippingAddress.phone}</a><br /></>}
             <span className="order-detail__highlight">{order.shippingAddress?.address}</span><br />
             {order.shippingAddress?.city}, {order.shippingAddress?.postalCode}<br />
             {order.shippingAddress?.country}
@@ -199,8 +203,7 @@ export default function OrderDetail() {
         <div className="order-detail__card">
           <h3 className="order-detail__card-title">Delivery Information</h3>
           <p>
-            Courier: <span className="order-detail__highlight">{order.courierStatus?.replace(/_/g, ' ') || 'none'}</span><br />
-            Delivery: <span className="order-detail__highlight">{order.deliveryStatus?.replace(/_/g, ' ') || 'pending'}</span>
+            Shipment: <span className="order-detail__highlight">{shipmentStatus.replace(/_/g, ' ')}</span>
             {order.deliveryBoyName && (
               <>
                 <br />Delivery person: <span className="order-detail__highlight">{order.deliveryBoyName}</span>

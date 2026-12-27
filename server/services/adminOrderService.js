@@ -4,7 +4,9 @@ import User from "../models/userModel.js";
 import mongoose from "mongoose";
 import { serializeOrder } from "./orderService.js";
 import { sendToCourier } from "./courierService.js";
+import { addOrderStatusLog, attachOrderStatusLogs } from "./orderStatusLogService.js";
 
+// Constants for order filtering and pagination
 const ITEM_POPULATE = {
     path: "detail",
     populate: { path: "items.product", select: "title slug price discount" },
@@ -15,6 +17,8 @@ const MAX_PAGE_SIZE = 100;
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+
+// ADMIN: Get order by ID with details and status logs
 export const getOrderByIdAdminLogic = async (orderId) => {
     if (!mongoose.Types.ObjectId.isValid(orderId)) {
         const error = new Error("Invalid order ID");
@@ -30,7 +34,7 @@ export const getOrderByIdAdminLogic = async (orderId) => {
         error.statusCode = 404;
         throw error;
     }
-    return serializeOrder(order);
+    return serializeOrder(await attachOrderStatusLogs(order), { includePickupCode: true });
 };
 
 // ADMIN: Update order status/payment status
@@ -48,14 +52,15 @@ export const updateOrderStatusLogic = async (orderId, orderStatus, paymentStatus
         error.statusCode = 400;
         throw error;
     }
-    if (["shipped", "delivered"].includes(nextOrderStatus) && order.detail.courierStatus !== "none") {
-        const error = new Error("Courier orders cannot be marked shipped or delivered manually");
+    if (
+        ["shipped", "delivered"].includes(nextOrderStatus) &&
+        order.detail.shipmentStatus
+    ) {
+        const error = new Error("Orders sent to Logistics cannot be marked shipped or delivered manually");
         error.statusCode = 400;
         throw error;
     }
-    if (order.orderStatus !== nextOrderStatus) {
-        order.detail.statusHistory.push({ status: nextOrderStatus, at: new Date() });
-    }
+    const orderStatusChanged = order.orderStatus !== nextOrderStatus;
     order.orderStatus = nextOrderStatus;
     if (order.orderStatus === "shipped") {
         order.detail.deliveryStatus = "out_for_delivery";
@@ -77,10 +82,11 @@ export const updateOrderStatusLogic = async (orderId, orderStatus, paymentStatus
     }
 
     await Promise.all([order.save(), order.detail.save()]);
+    if (orderStatusChanged) await addOrderStatusLog(order._id, nextOrderStatus, "admin");
     await order.populate(ITEM_POPULATE);
     await order.populate("user", "name email");
 
-    return serializeOrder(order);
+    return serializeOrder(await attachOrderStatusLogs(order), { includePickupCode: true });
 };
 
 // ADMIN: Send order to courier
@@ -101,30 +107,31 @@ export const sendOrderToCourierLogic = async (orderId) => {
         throw error;
     }
 
-    const detail = await OrderDetail.findOneAndUpdate(
-        { order: orderId, courierStatus: { $in: ["none", "failed"] } },
-        {
-            $set: { courierStatus: "received" },
-            $push: { statusHistory: { status: "sent_to_courier", at: new Date() } },
-        }
-    );
-
+    const detail = await OrderDetail.findOne({ order: orderId });
     if (!detail) {
-        const error = new Error("Already sent");
-        error.statusCode = 409;
+        const error = new Error("Order details not found");
+        error.statusCode = 404;
         throw error;
     }
 
     try {
-        await sendToCourier(orderId);
-    } catch (error) {
-        await OrderDetail.findOneAndUpdate(
-            { order: orderId, courierStatus: "received" },
-            {
-                $set: { courierStatus: "failed" },
-                $pull: { statusHistory: { status: "sent_to_courier" } },
+        const shipment = await sendToCourier(orderId);
+        detail.pickupCode = shipment.pickupCode;
+        detail.shipmentStatus = shipment.status || detail.shipmentStatus || "created";
+        detail.shipmentSendStatus = "sent";
+        await detail.save();
+        if (detail.shipmentStatus === "created") {
+            try {
+                await addOrderStatusLog(orderId, "created", "logistics", {
+                    at: shipment.createdAt ? new Date(shipment.createdAt) : new Date(),
+                    eventId: `shipment:${orderId}:created`,
+                });
+            } catch (error) {
+                if (error?.code !== 11000) throw error;
             }
-        );
+        }
+    } catch (error) {
+        await OrderDetail.updateOne({ order: orderId }, { $set: { shipmentSendStatus: "failed" } });
         error.statusCode = error.statusCode || 500;
         throw error;
     }
@@ -133,7 +140,7 @@ export const sendOrderToCourierLogic = async (orderId) => {
         .populate(ITEM_POPULATE)
         .populate("user", "name email");
 
-    return serializeOrder(updated);
+    return serializeOrder(await attachOrderStatusLogs(updated), { includePickupCode: true });
 };
 
 /// ADMIN: Search and filter orders, one page at a time
@@ -258,7 +265,9 @@ export const filterOrdersLogic = async ({
 
     // 4. Response (same shape as before)
     return {
-        data: orders.map(serializeOrder),
+        data: (await attachOrderStatusLogs(orders)).map((order) =>
+            serializeOrder(order, { includePickupCode: true })
+        ),
         pagination: {
             page,
             limit,

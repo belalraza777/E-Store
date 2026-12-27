@@ -16,6 +16,7 @@ document.addEventListener("alpine:init", () => {
         parcels: [],
         cashCollected: {},
         failReasons: {},
+        deliveryCodes: {},
 
         init() {
             this.signedIn = Boolean(sessionStorage.getItem(this.tokenKey));
@@ -104,12 +105,21 @@ document.addEventListener("alpine:init", () => {
                     method: "PATCH",
                     body: update,
                 });
+                delete this.deliveryCodes[parcel._id];
                 this.notify(`Order ${parcel.orderId} updated.`);
                 await this.loadParcels();
             } catch (error) {
                 this.notify(error.message, "error");
             } finally {
                 this.busyId = null;
+            }
+        },
+
+        async scanCode(parcelId) {
+            try {
+                this.deliveryCodes[parcelId] = await window.scanQrCode(/^DL-[A-F0-9]{8}$/i);
+            } catch (error) {
+                if (error.message !== "QR scan cancelled.") this.notify(error.message, "error");
             }
         },
 

@@ -3,101 +3,57 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Courier Staff Panel</title>
+    <title>Logistics Operations</title>
     <link rel="stylesheet" href="/staff.css">
 </head>
 <body>
-    <main class="page" x-data="staffApp" x-init="init()">
+    <main class="page" x-data="courierUi" x-init="init()">
         <header class="page-header">
             <div>
-                <p class="eyebrow">Courier operations</p>
-                <h1>Staff panel</h1>
-                <p class="subtitle">Pack parcels, hand them over, and reassign failed deliveries for another attempt.</p>
+                <p class="eyebrow">Logistics operations</p>
+                <h1>Shipment desk</h1>
+                <p class="subtitle">Assign pickups, receive and pack shipments, then assign delivery.</p>
             </div>
-            <button class="button button--quiet" type="button" x-cloak x-show="signedIn" @click="logout">Log out</button>
+            <div><span class="connection-status" x-text="online ? 'Online' : 'Offline'"></span><button class="button button--quiet" id="logout" type="button" hidden>Log out</button></div>
         </header>
-
-        <p class="message" role="status" aria-live="polite" x-cloak x-show="message"
-           :class="messageType === 'error' ? 'message--error' : 'message--success'"
-           x-text="message"></p>
-
-        <section class="panel login-panel" x-cloak x-show="!signedIn">
-            <h2>Staff sign in</h2>
-            <form class="form-grid" @submit.prevent="login">
-                <label>Login ID <input x-model="loginId" autocomplete="username" required></label>
-                <label>Password <input x-model="password" type="password" autocomplete="current-password" required></label>
-                <button class="button" type="submit" :disabled="saving" x-text="saving ? 'Signing in…' : 'Sign in'"></button>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+        <section class="panel login-panel" id="login-panel">
+            <h2>Admin sign in</h2>
+            <form class="form-grid" id="login-form">
+                <label>Login ID <input name="loginId" autocomplete="username" required></label>
+                <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+                <button class="button" type="submit">Sign in</button>
             </form>
         </section>
-
-        <section x-cloak x-show="signedIn">
+        <section id="operations" hidden>
             <div class="toolbar panel">
-                <label class="filter-label" for="status-filter">Filter parcels</label>
-                <select id="status-filter" x-model="status" @change="loadParcels">
+                <label for="status-filter">Status</label>
+                <select id="status-filter">
                     <option value="">All statuses</option>
-                    <option value="received">Received</option>
-                    <option value="packed">Packed</option>
-                    <option value="handed_over">Handed over</option>
-                    <option value="cancelled">Cancelled</option>
+                    <option>created</option><option>pickup_assigned</option><option>picked_up</option>
+                    <option>at_warehouse</option><option>packed</option><option>delivery_assigned</option>
+                    <option>out_for_delivery</option><option>failed</option><option>delivered</option>
+                    <option>cancelled</option>
                 </select>
-                <button class="button button--quiet" type="button" @click="loadParcels">Refresh</button>
+                <label>Search <input id="search" maxlength="100" placeholder="Reference, code, or city"></label>
+                <button class="button button--quiet" id="refresh" type="button">Refresh</button>
             </div>
-
-            <div class="parcel-list" aria-live="polite">
-                <p class="empty-state" x-show="loading">Loading parcels…</p>
-                <template x-for="parcel in parcels" :key="parcel._id">
-                    <article class="parcel-card" x-init="(parcel.status === 'packed' || (parcel.status === 'handed_over' && parcel.deliveryStatus === 'failed')) && loadBoys(parcel.city)">
-                        <div class="parcel-heading">
-                            <h2 x-text="'Order ' + parcel.orderId"></h2>
-                            <span class="status-pill" :class="parcel.status === 'cancelled' ? 'status-pill--cancelled' : ''"
-                                  x-text="formatStatus(parcel.status)"></span>
-                        </div>
-                        <div class="parcel-details">
-                            <template x-for="detail in parcelDetails(parcel)" :key="detail[0]">
-                                <p class="detail-line"><strong x-text="detail[0] + ':'"></strong> <span x-text="detail[1] || '—'"></span></p>
-                            </template>
-                        </div>
-                        <h3 class="timeline-title">Parcel timeline</h3>
-                        <ol class="timeline">
-                            <template x-for="event in parcel.statusHistory || []" :key="event.at + event.status">
-                                <li class="timeline-item"><strong x-text="formatStatus(event.status)"></strong><time x-text="formatTime(event.at)"></time></li>
-                            </template>
-                        </ol>
-                        <div class="parcel-actions" x-show="parcel.status === 'received'">
-                            <button class="button" type="button" :disabled="busyId === parcel._id"
-                                    @click="updateParcel(parcel._id, { status: 'packed' }, 'Parcel updated.')">Mark packed</button>
-                        </div>
-                        <div class="parcel-actions" x-show="parcel.status === 'packed'">
-                            <label>Available delivery people
-                                <select x-model="assignments[parcel._id]">
-                                    <option value="">Choose a delivery person</option>
-                                    <template x-for="boy in optionsFor(parcel.city)" :key="boy.id">
-                                        <option :value="boy.id" x-text="`${boy.name} — ${boy.phone} (${boy.openParcels} open)`"></option>
-                                    </template>
-                                </select>
-                            </label>
-                            <button class="button" type="button" :disabled="!assignments[parcel._id] || busyId === parcel._id"
-                                    @click="updateParcel(parcel._id, { status: 'handed_over', deliveryBoyId: assignments[parcel._id] }, 'Parcel handed over.')">Hand over</button>
-                        </div>
-                        <div class="parcel-actions" x-show="parcel.status === 'handed_over' && parcel.deliveryStatus === 'failed'">
-                            <label>Choose a delivery person for the retry
-                                <select x-model="assignments[parcel._id]">
-                                    <option value="">Choose a delivery person</option>
-                                    <template x-for="boy in optionsFor(parcel.city)" :key="boy.id">
-                                        <option :value="boy.id" x-text="`${boy.name} — ${boy.phone} (${boy.openParcels} open)`"></option>
-                                    </template>
-                                </select>
-                            </label>
-                            <button class="button" type="button" :disabled="!assignments[parcel._id] || busyId === parcel._id"
-                                    @click="retryDelivery(parcel)">Reassign and retry</button>
-                        </div>
-                    </article>
-                </template>
-                <p class="empty-state" x-show="!loading && !parcels.length">No parcels match this filter.</p>
-            </div>
+            <form class="panel form-grid" id="receive-form">
+                <h2>Warehouse receive</h2>
+                <label>Scan or type Pickup code <input id="receive-code" required pattern="PK-[A-Fa-f0-9]{8}" maxlength="11"></label>
+                <button class="button button--quiet" id="scan-receive-code" type="button">Scan QR</button>
+                <button class="button" type="submit">Receive shipment</button>
+            </form>
+            <section class="panel">
+                <h2>Failed messages to E-Store</h2>
+                <div id="outbox"></div>
+            </section>
+            <div id="shipments" class="parcel-list" aria-live="polite"></div>
         </section>
     </main>
-    <script defer src="/staff.js"></script>
+    <script src="/qr.js" defer></script>
+    <script src="/scan.js" defer></script>
+    <script src="/staff.js" defer></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
 </body>
 </html>

@@ -2,13 +2,16 @@ import Order from "../models/orderModel.js";
 import OrderDetail from "../models/orderDetailModel.js";
 import mongoose from "mongoose";
 import { sendEmail } from "../config/email.js";
+import { addOrderStatusLog } from "../services/orderStatusLogService.js";
 
+//Template for delivery status emails
 const DELIVERY_EMAILS = {
     out_for_delivery: ["Your order is out for delivery", "Your order is out for delivery today."],
     delivered: ["Your order was delivered", "Your order has been marked as delivered."],
     failed: ["We could not deliver your order", "A delivery attempt was unsuccessful."],
 };
 
+// Notify the user about the delivery status change via email
 const notifyDeliveryStatus = (order, status, details = {}) => {
     const notification = DELIVERY_EMAILS[status];
     const email = order.user?.email;
@@ -25,7 +28,7 @@ const notifyDeliveryStatus = (order, status, details = {}) => {
     ).catch((error) => console.error(`Delivery status email failed for order ${order._id}:`, error));
 };
 
-//Helper functions to parse webhook payloads and extract event timestamps
+// Parse the raw webhook body from the request
 const parseWebhookBody = (req) => {
     try {
         return JSON.parse(req.rawBody.toString("utf8")) || {};
@@ -41,128 +44,111 @@ const getEventTime = (at) => {
     return eventAt && !Number.isNaN(eventAt.getTime()) ? eventAt : new Date();
 };
 
-
-// Handle incoming courier webhooks [Update courierStatus in OrderDetail and statusHistory]
-export const courierWebhook = async (req, res) => {
-    const { orderId, status, at, deliveryBoyName, deliveryBoyPhone } = parseWebhookBody(req);
-    if (!mongoose.isValidObjectId(orderId)) {
-        return res.status(404).json({ success: false, message: "Order not found" });
-    }
-    const order = await Order.findById(orderId);
-    if (!order) return res.status(404).json({ success: false, message: "Order not found" });
-
-    if (order.orderStatus === "cancelled") return res.status(200).json({ success: true });
-
-    if (status === "retry_assigned") {
-        const updatedDetail = await OrderDetail.findOneAndUpdate(
-            { order: orderId, deliveryStatus: "failed" },
-            {
-                $set: {
-                    deliveryStatus: "pending",
-                    deliveryBoyName,
-                    deliveryBoyPhone,
-                },
-                $push: {
-                    statusHistory: {
-                        status: "delivery_retry_assigned",
-                        at: getEventTime(at),
-                    },
-                },
-            }
-        );
-        return res.status(200).json({ success: true });
-    }
-
-    // Unknown courier events are acknowledged but never applied.
-    if (!["packed", "handed_over"].includes(status)) return res.status(200).json({ success: true });
-
-    // Accept a webhook only when it advances the courier's ranked state.
-    const lowerStatuses = status === "packed"
-        ? ["none", "received"]
-        : ["none", "received", "packed"];
-    const updatedDetail = await OrderDetail.findOneAndUpdate(
-        { order: orderId, courierStatus: { $in: lowerStatuses } },
-        {
-            $set: { courierStatus: status },
-            $push: { statusHistory: { status, at: getEventTime(at) } },
-        }
-    );
-    return res.status(200).json({ success: true });
+const VALID_STATUSES = new Set([
+    "created",
+    "pickup_assigned",
+    "picked_up",
+    "at_warehouse",
+    "packed",
+    "delivery_assigned",
+    "out_for_delivery",
+    "failed",
+    "delivered",
+    "cancelled",
+]);
+const previousStatuses = (status) => {
+    const sources = {
+        created: [null],
+        pickup_assigned: ["created"],
+        picked_up: ["pickup_assigned"],
+        at_warehouse: ["picked_up"],
+        packed: ["at_warehouse"],
+        delivery_assigned: ["packed", "failed"],
+        out_for_delivery: ["delivery_assigned"],
+        failed: ["out_for_delivery"],
+        delivered: ["out_for_delivery"],
+        cancelled: ["created", "pickup_assigned"],
+    };
+    return sources[status] || [];
 };
 
+// Apply the shipment event to the order and order detail, updating statuses and notifying the user
+const applyShipmentEvent = async (req, res) => {
+    const payload = parseWebhookBody(req);
+    const { reference, at, deliveryBoyName, deliveryBoyPhone, failReason, codCollected } = payload;
+    const status = payload.status;
 
-// Handle incoming delivery webhooks [Update deliveryStatus in OrderDetail and statusHistory, update Order status and paymentStatus]
-export const deliveryWebhook = async (req, res) => {
-    const {
-        orderId, status, at, codCollected, deliveryBoyName, deliveryBoyPhone, failReason,
-    } = parseWebhookBody(req);
-    if (!mongoose.isValidObjectId(orderId)) {
+    if (!mongoose.isValidObjectId(reference)) {
         return res.status(404).json({ success: false, message: "Order not found" });
     }
-    const order = await Order.findById(orderId).populate("user", "name email");
+    if (!VALID_STATUSES.has(status)) return res.status(200).json({ success: true });
+
+    const order = await Order.findById(reference).populate("user", "name email");
     if (!order) return res.status(404).json({ success: false, message: "Order not found" });
-
     if (order.orderStatus === "cancelled") return res.status(200).json({ success: true });
-    // Unknown delivery events are acknowledged but never applied.
-    if (!["retry_assigned", "out_for_delivery", "delivered", "failed"].includes(status)) {
-        return res.status(200).json({ success: true });
+    if (status === "delivered" && order.paymentMethod === "COD" && codCollected !== true) {
+        return res.status(400).json({ success: false, message: "COD delivery must confirm cash collection" });
     }
 
-    if (status === "retry_assigned") {
-        const updatedDetail = await OrderDetail.findOneAndUpdate(
-            { order: orderId, deliveryStatus: "failed" },
-            {
-                $set: {
-                    deliveryStatus: "pending",
-                    deliveryBoyName,
-                    deliveryBoyPhone,
-                },
-                $push: {
-                    statusHistory: {
-                        status: "delivery_retry_assigned",
-                        at: getEventTime(at),
-                    },
-                },
-            }
-        );
-        if (updatedDetail) notifyDeliveryStatus(order, status, { deliveryBoyName });
-        return res.status(200).json({ success: true });
-    }
+    const eventAt = getEventTime(at);
+    const from = previousStatuses(status);
+    const update = {
+        $set: {
+            shipmentStatus: status,
+            ...(typeof deliveryBoyName === "string" ? { deliveryBoyName } : {}),
+            ...(typeof deliveryBoyPhone === "string" ? { deliveryBoyPhone } : {}),
+            ...(status === "delivered" ? { deliveryStatus: "delivered" } : {}),
+            ...(status === "out_for_delivery" ? { deliveryStatus: "out_for_delivery" } : {}),
+            ...(status === "failed" ? { deliveryStatus: "failed" } : {}),
+            ...(status === "delivery_assigned" ? { deliveryStatus: "pending" } : {}),
+        },
+    };
 
-    // A terminal delivery result can only replace pending or in-progress states.
-    const lowerStatuses = status === "out_for_delivery"
-        ? ["pending"]
-        : ["pending", "out_for_delivery"];
-    const historyStatus = status === "failed" ? "delivery_failed" : status;
-    const updatedDetail = await OrderDetail.findOneAndUpdate(
-        { order: orderId, deliveryStatus: { $in: lowerStatuses } },
+    const detail = await OrderDetail.findOneAndUpdate(
         {
-            $set: { deliveryStatus: status, deliveryBoyName, deliveryBoyPhone },
-            $push: { statusHistory: { status: historyStatus, at: getEventTime(at) } },
-        }
+            order: reference,
+            shipmentStatus: { $in: from },
+        },
+        update,
+        { new: true }
     );
-    if (updatedDetail) notifyDeliveryStatus(order, status, { failReason });
 
-    // Update order state independently so retries can repair a partial prior update.
+    if (!detail) {
+        // A repeated or out-of-order event is acknowledged without changing state.
+        return res.status(200).json({ success: true });
+    }
+
+    try {
+        await addOrderStatusLog(reference, status, "logistics", {
+            at: eventAt,
+            ...(typeof payload.eventId === "string" ? { eventId: payload.eventId } : {}),
+            ...(typeof failReason === "string" ? { details: { failReason } } : {}),
+        });
+    } catch (error) {
+        if (error?.code !== 11000) throw error;
+    }
+
     if (status === "out_for_delivery") {
         await Order.findOneAndUpdate(
-            { _id: orderId, orderStatus: "placed" },
+            { _id: reference, orderStatus: "placed" },
             { $set: { orderStatus: "shipped" } }
         );
     } else if (status === "delivered") {
-        const update = { orderStatus: "delivered" };
-        // COD is only marked paid when delivery confirms cash collection.
-        if (order.paymentMethod === "COD" && codCollected === true) {
-            update.paymentStatus = "paid";
-        } else if (order.paymentMethod === "COD") {
-            console.warn(`COD delivery for order ${orderId} was not marked as collected`);
-        }
         await Order.findOneAndUpdate(
-            { _id: orderId, orderStatus: { $in: ["placed", "shipped"] } },
-            { $set: update }
+            { _id: reference, orderStatus: { $in: ["placed", "shipped"] } },
+            {
+                $set: {
+                    orderStatus: "delivered",
+                    ...(order.paymentMethod === "COD" && codCollected === true
+                        ? { paymentStatus: "paid" }
+                        : {}),
+                },
+            }
         );
     }
-    // Failed deliveries stay shipped so an admin can decide the next action.
 
+    notifyDeliveryStatus(order, status, { failReason });
     return res.status(200).json({ success: true });
 };
+
+export const logisticsWebhook = (req, res) => applyShipmentEvent(req, res);

@@ -50,3 +50,25 @@ export const sendWebhook = async (payload) => {
     await sendToTarget("E-Store", process.env.ESTORE_WEBHOOK_URL, body, signature, payload);
     await sendToTarget("Courier", process.env.COURIER_WEBHOOK_URL, body, signature, payload);
 };
+
+export const sendToLogistics = async (payload) => {
+    const url = process.env.LOGISTICS_WEBHOOK_URL;
+    const secret = process.env.DELIVERY_WEBHOOK_SECRET;
+    if (!url || !secret) throw new Error("Logistics webhook is not configured");
+
+    const body = JSON.stringify(payload);
+    const signature = crypto.createHmac("sha256", secret).update(body).digest("hex");
+    let lastError;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+            await axios.post(url, body, {
+                headers: { "Content-Type": "application/json", "x-signature": signature },
+                timeout: 3000,
+            });
+            return;
+        } catch (error) {
+            lastError = error;
+        }
+    }
+    throw new Error(lastError.response?.data?.message || "Could not notify Logistics");
+};

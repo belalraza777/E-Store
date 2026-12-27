@@ -100,7 +100,9 @@ export default function Checkout() {
       quantity: item.quantity,
     })),
     shippingAddress: {
-      address: `${form.fullName}, ${form.phone}\n${form.address}`,
+      name: form.fullName.trim(),
+      phone: form.phone.trim(),
+      address: form.address.trim(),
       city: form.city,
       postalCode: form.postalCode,
       country: form.country,

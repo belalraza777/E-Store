@@ -5,7 +5,7 @@ const verifyStaff = (req, res, next) => {
         ? req.headers.authorization.slice(7)
         : null;
 
-    if (!token) return res.status(401).json({ message: "Unauthorized" });
+    if (!token || !process.env.JWT_SECRET) return res.status(401).json({ message: "Unauthorized" });
 
     try {
         const payload = jwt.verify(token, process.env.JWT_SECRET);

@@ -71,6 +71,12 @@
                                 <p class="detail-line"><strong x-text="detail[0] + ':'"></strong> <span x-text="detail[1]"></span></p>
                             </template>
                         </div>
+                        <label class="delivery-code-input" x-show="['assigned', 'out_for_delivery'].includes(parcel.status)">
+                            Scan or type Delivery code
+                            <input x-model="deliveryCodes[parcel._id]" autocomplete="off" placeholder="DL-XXXXXXXX"
+                                   pattern="DL-[A-Fa-f0-9]{8}" maxlength="11" required>
+                            <button type="button" @click="scanCode(parcel._id)">Scan QR</button>
+                        </label>
                         <h3 class="timeline-title">Parcel timeline</h3>
                         <ol class="timeline">
                             <template x-for="event in parcel.statusHistory || []" :key="event.at + event.status">
@@ -78,21 +84,21 @@
                             </template>
                         </ol>
                         <div class="action-row" x-show="parcel.status === 'assigned'">
-                            <button class="button" type="button" :disabled="busyId === parcel._id"
-                                    @click="updateParcel(parcel, { status: 'out_for_delivery' })">Out for delivery</button>
+                            <button class="button" type="button" :disabled="busyId === parcel._id || !deliveryCodes[parcel._id]"
+                                    @click="updateParcel(parcel, { status: 'out_for_delivery', code: deliveryCodes[parcel._id] })">Out for delivery</button>
                         </div>
                         <div class="action-row" x-show="parcel.status === 'out_for_delivery'">
                             <label class="cash-check" x-show="parcel.codAmount > 0">
                                 <input type="checkbox" x-model="cashCollected[parcel._id]">
                                 <span>Cash collected</span>
                             </label>
-                            <button class="button" type="button" :disabled="busyId === parcel._id || (parcel.codAmount > 0 && !cashCollected[parcel._id])"
-                                    @click="updateParcel(parcel, { status: 'delivered', cashCollected: Boolean(cashCollected[parcel._id]) })">Mark delivered</button>
+                            <button class="button" type="button" :disabled="busyId === parcel._id || !deliveryCodes[parcel._id] || (parcel.codAmount > 0 && !cashCollected[parcel._id])"
+                                    @click="updateParcel(parcel, { status: 'delivered', code: deliveryCodes[parcel._id], cashCollected: Boolean(cashCollected[parcel._id]) })">Mark delivered</button>
                         </div>
                         <form class="action-row delivery-action failure-form" x-show="parcel.status === 'out_for_delivery'"
-                              @submit.prevent="updateParcel(parcel, { status: 'failed', failReason: String(failReasons[parcel._id] || '').trim() })">
+                              @submit.prevent="updateParcel(parcel, { status: 'failed', code: deliveryCodes[parcel._id], failReason: String(failReasons[parcel._id] || '').trim() })">
                             <label>Failure reason <input x-model="failReasons[parcel._id]" required placeholder="Explain why delivery failed"></label>
-                            <button class="button button--danger" type="submit" :disabled="busyId === parcel._id">Mark failed</button>
+                            <button class="button button--danger" type="submit" :disabled="busyId === parcel._id || !deliveryCodes[parcel._id]">Mark failed</button>
                         </form>
                     </article>
                 </template>

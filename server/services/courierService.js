@@ -1,83 +1,119 @@
 import axios from "axios";
 import Order from "../models/orderModel.js";
+import OrderDetail from "../models/orderDetailModel.js";
 
-const COURIER_TIMEOUT = 5000;
+const LOGISTICS_TIMEOUT = 5000;
 
-const courierError = (message) => {
-    const error = new Error(message);
-    error.statusCode = 502;
-    return error;
+const logisticsConfig = () => {
+    const baseUrl = (process.env.LOGISTICS_URL || process.env.COURIER_URL || "").replace(/\/+$/, "");
+    const clientKey = process.env.LOGISTICS_CLIENT_KEY || process.env.COURIER_API_KEY;
+    if (!baseUrl || !clientKey) {
+        const error = new Error("Logistics service is not configured");
+        error.statusCode = 503;
+        throw error;
+    }
+    return { baseUrl, clientKey };
 };
 
-const courierUrl = (path) => `${process.env.COURIER_URL?.replace(/\/+$/, "")}${path}`;
+const serviceError = (error) => {
+    const failure = new Error(
+        error.response?.data?.message || "Could not reach Logistics. Please try again."
+    );
+    const remoteStatus = error.response?.status;
+    failure.statusCode = remoteStatus >= 400 && remoteStatus < 500 ? remoteStatus : 502;
+    return failure;
+};
 
-// Send order details to courier service for pickup and delivery
+// Store sender address from environment variables
+const storeAddress = () => {
+    const address = {
+        name: process.env.LOGISTICS_SENDER_NAME,
+        phone: process.env.LOGISTICS_SENDER_PHONE,
+        address: process.env.LOGISTICS_SENDER_ADDRESS,
+        city: process.env.LOGISTICS_SENDER_CITY,
+        postalCode: process.env.LOGISTICS_SENDER_POSTAL_CODE,
+        country: process.env.LOGISTICS_SENDER_COUNTRY || "India",
+    };
+    if (Object.entries(address).some(([key, value]) => key !== "country" && !value?.trim())) {
+        const error = new Error("Store sender address is not configured for Logistics");
+        error.statusCode = 503;
+        throw error;
+    }
+    return address;
+};
+
 export const sendToCourier = async (orderId) => {
     const order = await Order.findById(orderId)
         .populate("detail")
         .populate("user", "name phone");
-
     if (!order) {
         const error = new Error("Order not found");
         error.statusCode = 404;
         throw error;
     }
 
+    const { baseUrl, clientKey } = logisticsConfig();
     const address = order.detail.shippingAddress;
     const payload = {
-        orderId: String(order._id),
-        customerName: order.user.name,
-        customerPhone: order.user.phone,
-        address: address.address,
-        city: address.city.toLowerCase(),
-        postalCode: address.postalCode,
+        reference: String(order._id),
+        sender: storeAddress(),
+        receiver: {
+            name: address.name || order.user.name,
+            phone: address.phone || order.user.phone,
+            address: address.address,
+            city: address.city,
+            postalCode: address.postalCode,
+            country: address.country,
+        },
         codAmount: order.paymentMethod === "COD" ? order.totalAmount : 0,
+        currency: "INR",
     };
+    if (!payload.receiver.name || !payload.receiver.phone) {
+        const error = new Error("Customer name and phone are required for courier shipment");
+        error.statusCode = 400;
+        throw error;
+    }
 
     try {
-        const response = await axios.post(
-            courierUrl("/parcels"),
-            payload,
-            {
-                headers: { "x-api-key": process.env.COURIER_API_KEY },
-                timeout: COURIER_TIMEOUT,
-                validateStatus: () => true,
-            }
-        );
-
-        // The courier confirms parcel creation with either 200 or 201.
-        if (![200, 201].includes(response.status)) {
-            throw courierError("Could not reach courier, try again");
+        const response = await axios.post(`${baseUrl}/shipments`, payload, {
+            headers: { "x-api-key": clientKey },
+            timeout: LOGISTICS_TIMEOUT,
+            validateStatus: () => true,
+        });
+        const shipment = response.data?.data || response.data;
+        if (![200, 201].includes(response.status) || !shipment?.pickupCode) {
+            const statusCode = response.status >= 400 && response.status < 500 ? response.status : 502;
+            throw Object.assign(
+                new Error(response.data?.message || "Logistics did not confirm the shipment"),
+                { statusCode }
+            );
         }
+        return shipment;
     } catch (error) {
-        if (error.statusCode === 502) throw error;
-        throw courierError("Could not reach courier, try again");
+        if (error.statusCode) throw error;
+        throw serviceError(error);
     }
 };
 
-// Cancel an order with the courier service
 export const cancelCourier = async (orderId) => {
+    const detail = await OrderDetail.findOne({ order: orderId });
+    const { baseUrl, clientKey } = logisticsConfig();
     try {
         const response = await axios.post(
-            courierUrl(`/parcels/${orderId}/cancel`),
+            `${baseUrl}/shipments/${encodeURIComponent(String(orderId))}/cancel`,
             {},
             {
-                headers: { "x-api-key": process.env.COURIER_API_KEY },
-                timeout: COURIER_TIMEOUT,
+                headers: { "x-api-key": clientKey },
+                timeout: LOGISTICS_TIMEOUT,
                 validateStatus: () => true,
             }
         );
-
-        // A missing parcel is already cancelled; a conflict means delivery has begun.
         if ([200, 404].includes(response.status)) return;
-        if (response.status === 409) {
-            const error = new Error("Order is already with delivery and cannot be cancelled");
-            error.statusCode = 409;
-            throw error;
-        }
-        throw courierError("Could not reach courier, try again");
+        const error = new Error(response.data?.message || "Could not cancel shipment through Logistics");
+        error.statusCode = response.status === 409 ? 409 : 502;
+        throw error;
     } catch (error) {
-        if (error.statusCode === 409 || error.statusCode === 502) throw error;
-        throw courierError("Could not reach courier, try again");
+        if (error.statusCode) throw error;
+        throw serviceError(error);
     }
 };

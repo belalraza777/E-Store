@@ -5,6 +5,7 @@ import OrderDetail from "../models/orderDetailModel.js";
 import Product from "../models/productModel.js";
 import { sendEmail } from "../config/email.js";
 import { deleteCachePattern } from "../utils/cache.js";
+import { addOrderStatusLog } from "./orderStatusLogService.js";
 
 /*
  * PAYMENT SERVICE (Razorpay)
@@ -140,8 +141,8 @@ export const verifyPaymentLogic = async (
         order.paymentStatus = "failed";
         order.orderStatus = "cancelled";
         order.detail.cancelReason = "Payment verification failed";
-        order.detail.statusHistory.push({ status: "cancelled", at: new Date() });
         await Promise.all([order.save(), order.detail.save()]);
+        await addOrderStatusLog(order._id, "cancelled", "payment");
 
         await restoreStock(order.detail.items);
 
@@ -211,8 +212,8 @@ export const markPaymentFailedLogic = async (orderId, reason, userId) => {
     order.paymentStatus = "failed";
     order.orderStatus = "cancelled";
     order.detail.cancelReason = reason || "Payment cancelled by user";
-    order.detail.statusHistory.push({ status: "cancelled", at: new Date() });
     await Promise.all([order.save(), order.detail.save()]);
+    await addOrderStatusLog(order._id, "cancelled", "payment");
 
     await restoreStock(order.detail.items);
 
@@ -345,8 +346,8 @@ export const handlePaymentFailedWebhookLogic = async (payload) => {
     order.paymentStatus = "failed";
     order.orderStatus = "cancelled";
     detail.cancelReason = "Payment failed (webhook)";
-    detail.statusHistory.push({ status: "cancelled", at: new Date() });
     await Promise.all([order.save(), detail.save()]);
+    await addOrderStatusLog(order._id, "cancelled", "payment");
 
     await restoreStock(detail.items);
 
