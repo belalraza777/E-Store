@@ -38,6 +38,21 @@
                 <label>Search <input id="search" maxlength="100" placeholder="Reference, code, or city"></label>
                 <button class="button button--quiet" id="refresh" type="button">Refresh</button>
             </div>
+            <section class="panel client-panel">
+                <h2>Platform clients</h2>
+                <p class="subtitle">Register each platform once. Its API key and webhook secret are shown only after creation.</p>
+                <form class="form-grid client-form" id="client-form">
+                    <label>Platform name <input name="name" maxlength="100" placeholder="E-Store" required></label>
+                    <label>Webhook URL <input name="webhookUrl" type="url" placeholder="https://platform.com/api/webhooks/logistics" required></label>
+                    <button class="button" type="submit">Create client</button>
+                </form>
+                <div id="client-credentials" class="credentials" hidden>
+                    <strong>Save these credentials now. They will not be shown again.</strong>
+                    <pre id="client-credentials-value"></pre>
+                    <button class="button button--quiet" id="copy-client-credentials" type="button">Copy credentials</button>
+                </div>
+                <div id="clients-list" class="clients-list"></div>
+            </section>
             <form class="panel form-grid" id="receive-form">
                 <h2>Warehouse receive</h2>
                 <label>Scan or type Pickup code <input id="receive-code" required pattern="PK-[A-Fa-f0-9]{8}" maxlength="11"></label>
@@ -45,7 +60,7 @@
                 <button class="button" type="submit">Receive shipment</button>
             </form>
             <section class="panel">
-                <h2>Failed messages to E-Store</h2>
+                <h2>Failed platform webhook messages</h2>
                 <div id="outbox"></div>
             </section>
             <div id="shipments" class="parcel-list" aria-live="polite"></div>

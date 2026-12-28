@@ -224,11 +224,11 @@ export const getOrderByIdLogic = async (orderId, userId) => {
 
 /* =====================================================
    CANCEL ORDER (by the customer)
-   Steps: 1 checks, 2 courier, 3 claim, 4 save, 5 restock, 6 refund, 7 email
+   Steps: Checks -> Claim cancellation -> Cancel courier shipment -> Complete cancellation -> Restore stock -> Refund if needed -> Send email
    ===================================================== */
 export const cancelOrderLogic = async (orderId, userId, reason) => {
     // 1. Checks
-    const cancelReason = reason ? reason.trim() : "";
+    const cancelReason = reason?.trim();
     if (!cancelReason) throw httpError(400, "Cancel Reason is Required");
 
     const order = await Order.findById(orderId).populate("detail");
@@ -237,60 +237,127 @@ export const cancelOrderLogic = async (orderId, userId, reason) => {
     if (order.user.toString() !== userId) {
         throw httpError(403, "Not authorized to cancel this order");
     }
-    if (order.orderStatus === "cancelled") throw httpError(400, "Order is already cancelled");
-    if (order.orderStatus === "delivered") throw httpError(400, "Cannot cancel delivered order");
 
-    // A parcel that is already with delivery cannot be recalled
+    if (order.orderStatus === "cancelled") {
+        throw httpError(400, "Order is already cancelled");
+    }
+
+    if (order.orderStatus === "delivered") {
+        throw httpError(400, "Cannot cancel delivered order");
+    }
+
+    if (!order.detail) {
+        throw httpError(404, "Order details not found");
+    }
+
+    const shipmentStatus = order.detail.shipmentStatus;
+
+    // A parcel already collected cannot be cancelled.
     if (
-        ["picked_up", "at_warehouse", "packed", "delivery_assigned", "out_for_delivery", "failed", "delivered"]
-            .includes(order.detail.shipmentStatus)
+        [
+            "picked_up",
+            "at_warehouse",
+            "packed",
+            "delivery_assigned",
+            "out_for_delivery",
+            "failed",
+            "delivered",
+        ].includes(shipmentStatus)
     ) {
         throw httpError(400, "Cannot cancel order after the pickup person has collected it");
     }
 
-    // 2. Tell the courier first. If this fails, nothing has changed yet.
-    if (order.detail.shipmentStatus) {
-        await cancelCourier(order._id);
+    // 2. Claim cancellation (only one request can win).
+    const claimed = await Order.findOneAndUpdate(
+        {
+            _id: orderId,
+            user: userId,
+            orderStatus: { $nin: ["cancelled", "delivered"] },
+        },
+        { $set: { orderStatus: "cancellation_pending" } },
+        { new: true }
+    );
+
+    if (!claimed) {
+        throw httpError(400, "Order cancellation is already in progress or unavailable");
     }
 
-    // 3. Claim the cancel. Only one request can win, so a double click
-    //    cannot restore stock twice or start two refunds.
-    const claimed = await Order.findOneAndUpdate(
-        { _id: orderId, orderStatus: { $nin: ["cancelled", "delivered"] } },
-        { $set: { orderStatus: "cancelled" } }
-    );
-    if (!claimed) throw httpError(400, "Order can no longer be cancelled");
-    order.orderStatus = "cancelled";
+    // 3. Cancel courier shipment first.
+    try {
+        if (
+            shipmentStatus ||
+            order.detail.shipmentSendStatus !== "pending"
+        ) {
+            await cancelCourier(order._id);
+        }
+    } catch (error) {
+        // Restore original order status if courier cancellation fails.
+        await Order.updateOne(
+            { _id: orderId, orderStatus: "cancellation_pending" },
+            { $set: { orderStatus: order.orderStatus } }
+        );
 
-    // 4. Save the reason and the timeline entry
-    order.detail.cancelReason = cancelReason;
-    await order.detail.save();
+        throw error;
+    }
+
+    // 4. Complete cancellation.
+    const cancelled = await Order.findOneAndUpdate(
+        { _id: orderId, orderStatus: "cancellation_pending" },
+        { $set: { orderStatus: "cancelled" } },
+        { new: true }
+    );
+
+    if (!cancelled) {
+        throw httpError(409, "Could not complete order cancellation");
+    }
+
+    // 5. Save reason and timeline.
+    const detailUpdate = { cancelReason };
+
+    if (
+        shipmentStatus ||
+        order.detail.shipmentSendStatus !== "pending"
+    ) {
+        detailUpdate.shipmentStatus = "cancelled";
+    }
+
+    await OrderDetail.updateOne(
+        { order: orderId },
+        { $set: detailUpdate }
+    );
+
     await addOrderStatusLog(order._id, "cancelled", "customer");
 
-    // 5. Put the stock back
+    // 6. Restore stock.
     await restoreStock(order.detail.items);
 
-    // Build the response now
-    await order.populate(ORDER_POPULATE);
-    const response = serializeOrder(await attachOrderStatusLogs(order));
+    await cancelled.populate(ORDER_POPULATE);
+    const response = serializeOrder(
+        await attachOrderStatusLogs(cancelled)
+    );
 
-    // 6. Refund online paid orders in the background.
-    //    A refund failure must not undo the cancellation.
-    const needsRefund = order.paymentMethod === "Online" && order.paymentStatus === "paid";
+    // 7. Refund online paid orders in the background.
+    const needsRefund =
+        order.paymentMethod === "Online" &&
+        order.paymentStatus === "paid";
+
     if (needsRefund) {
-        paymentService.processRefundService(order).catch((err) =>
+        paymentService.processRefundService(cancelled).catch((err) =>
             console.error(`Refund failed for order ${order._id}:`, err)
         );
     }
 
-    // 7. Cancellation email (not critical)
+    // 8. Cancellation email.
     const user = await User.findById(userId);
-    if (user && user.email) {
+
+    if (user?.email) {
         sendEmail(
             user.email,
             "Order Cancelled - E-Store",
             `Hi ${user.name},\n\nYour order (ID: ${order._id}) has been cancelled.\nReason: ${cancelReason}${needsRefund ? "\n\nYour refund has been initiated and will reflect in 5-7 business days." : ""}\n\nIf you have questions, contact support.\n\n- E-Store Team`
-        ).catch((err) => console.error("Order cancellation email failed:", err));
+        ).catch((err) =>
+            console.error("Order cancellation email failed:", err)
+        );
     }
 
     return response;

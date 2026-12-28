@@ -1,7 +1,7 @@
 import axios from "axios";
 import crypto from "crypto";
 import Shipment from "../models/Shipment.js";
-import { appendShipmentEvent } from "./shipmentEvent.service.js";
+import { appendShipmentEvent, queueShipmentWebhook } from "./shipmentEvent.service.js";
 
 const SERVICE_TIMEOUT = 5000;
 const allowedStatuses = [
@@ -96,7 +96,10 @@ export const createShipment = async (client, input) => {
         client: client._id,
         clientReference: input.reference.trim(),
     });
-    if (existing) return { ...publicShipment(existing), duplicate: true };
+    if (existing) {
+        await queueShipmentWebhook(existing, "created", "logistics", `created:${existing._id}`);
+        return { ...publicShipment(existing), duplicate: true };
+    }
 
     const sender = validateAddress(input.sender, "sender");
     const receiver = validateAddress(input.receiver, "receiver");
@@ -127,9 +130,13 @@ export const createShipment = async (client, input) => {
             client: client._id,
             clientReference: input.reference.trim(),
         });
-        if (duplicate) return { ...publicShipment(duplicate), duplicate: true };
+        if (duplicate) {
+            await queueShipmentWebhook(duplicate, "created", "logistics", `created:${duplicate._id}`);
+            return { ...publicShipment(duplicate), duplicate: true };
+        }
         throw error;
     }
+    await queueShipmentWebhook(shipment, "created", "logistics", `created:${shipment._id}`);
     return { ...publicShipment(shipment), duplicate: false };
 };
 

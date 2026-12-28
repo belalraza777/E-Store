@@ -280,6 +280,82 @@ const addLegacyDeliveryAssignment = async (card, parcel, retry) => {
     }
 };
 
+
+const clientsContainer = document.getElementById("clients-list");
+const credentialsPanel = document.getElementById("client-credentials");
+const credentialsValue = document.getElementById("client-credentials-value");
+let latestClientCredentials = "";
+
+const loadClients = async () => {
+    const result = await api("/admin/clients");
+    clientsContainer.replaceChildren();
+
+    for (const client of result.data) {
+        const row = document.createElement("div");
+        row.className = "client-row";
+        const details = document.createElement("div");
+        addText(details, "strong", client.name);
+        addText(details, "p", client.webhookUrl, "client-url");
+        addText(details, "span", client.isActive ? "Active" : "Disabled",
+            client.isActive ? "client-status client-status--active" : "client-status");
+        row.append(details);
+
+        createAction(row, client.isActive ? "Disable" : "Enable", async () => {
+            await api(`/admin/clients/${encodeURIComponent(client._id)}/status`, {
+                method: "PATCH",
+                body: { isActive: !client.isActive },
+            });
+            await loadClients();
+            showMessage(`Client ${client.isActive ? "disabled" : "enabled"}.`);
+        }, false);
+
+        clientsContainer.append(row);
+    }
+
+    if (!result.data.length) addText(clientsContainer, "p", "No platforms registered yet.", "empty-state");
+};
+
+document.getElementById("client-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+
+    try {
+        const result = await api("/admin/clients", {
+            method: "POST",
+            body: {
+                name: fields.get("name"),
+                webhookUrl: fields.get("webhookUrl"),
+            },
+        });
+
+        latestClientCredentials = JSON.stringify({
+            name: result.data.name,
+            apiKey: result.data.apiKey,
+            webhookSecret: result.data.webhookSecret,
+            webhookUrl: result.data.webhookUrl,
+        }, null, 2);
+
+        credentialsValue.textContent = latestClientCredentials;
+        credentialsPanel.hidden = false;
+        form.reset();
+        await loadClients();
+        showMessage("Client created. Copy and securely share its credentials.");
+    } catch (error) {
+        showMessage(error.message, true);
+    }
+});
+
+document.getElementById("copy-client-credentials").addEventListener("click", async () => {
+    if (!latestClientCredentials) return;
+    try {
+        await navigator.clipboard.writeText(latestClientCredentials);
+        showMessage("Client credentials copied.");
+    } catch {
+        showMessage("Copy failed. Select and copy the credentials manually.", true);
+    }
+});
+
 const logout = () => {
     sessionStorage.removeItem(tokenKey);
     loginPanel.hidden = false;
@@ -300,6 +376,7 @@ document.getElementById("login-form").addEventListener("submit", async (event) =
         operations.hidden = false;
         document.getElementById("logout").hidden = false;
         await loadShipments();
+        await loadClients();
         showMessage("Signed in.");
     } catch (error) {
         showMessage(error.message, true);
@@ -339,7 +416,7 @@ if (sessionStorage.getItem(tokenKey)) {
     loginPanel.hidden = true;
     operations.hidden = false;
     document.getElementById("logout").hidden = false;
-    loadShipments().catch((error) => {
+    Promise.all([loadShipments(), loadClients()]).catch((error) => {
         logout();
         showMessage(error.message, true);
     });

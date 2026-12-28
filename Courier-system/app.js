@@ -4,6 +4,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import authRoutes from "./src/routes/authRoutes.js";
 import logisticsRoutes from "./src/routes/logisticsRoutes.js";
+import clientRoutes from "./src/routes/clientRoutes.js";
 
 const app = express();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -26,6 +27,7 @@ app.get("/", (req, res) => {
 });
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/auth", authRoutes);
+app.use("/admin/clients", clientRoutes);
 app.use(logisticsRoutes);
 
 app.use((err, req, res, next) => {

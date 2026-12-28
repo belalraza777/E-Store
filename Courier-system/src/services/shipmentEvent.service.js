@@ -4,24 +4,21 @@ import Client from "../models/Client.js";
 import OutboxMessage from "../models/OutboxMessage.js";
 import Shipment from "../models/Shipment.js";
 
-// Append a shipment event, update shipment status, and create an outbox message for webhook delivery
-export const appendShipmentEvent = async (shipment, status, extra = {}) => {
-    const at = new Date();
-    const { actor = "logistics", ...shipmentUpdates } = extra;
-    shipment.status = status;
-    shipment.statusHistory.push({ status, at });
-    Object.assign(shipment, shipmentUpdates);
-    await shipment.save();
-
-    const client = await Client.findById(shipment.client).select("+webhookSecret");
+// Queue a webhook for the platform that owns this shipment.
+export const queueShipmentWebhook = async (
+    shipment,
+    status,
+    actor = "logistics",
+    eventId = crypto.randomUUID()
+) => {
+    const client = await Client.findById(shipment.client).select("_id");
     if (!client) throw new Error(`Client not found for shipment ${shipment._id}`);
 
-    const eventId = crypto.randomUUID();
     const payload = {
         eventId,
         reference: shipment.clientReference,
         status,
-        at: at.toISOString(),
+        at: new Date().toISOString(),
         actor,
         ...(status === "created" ? { pickupCode: shipment.pickupCode } : {}),
         ...(shipment.deliveryBoyName ? { deliveryBoyName: shipment.deliveryBoyName } : {}),
@@ -29,15 +26,38 @@ export const appendShipmentEvent = async (shipment, status, extra = {}) => {
         ...(status === "failed" ? { failReason: shipment.failReason } : {}),
         ...(status === "delivered" ? { codCollected: shipment.codCollected } : {}),
     };
-    await OutboxMessage.create({
-        eventId,
-        shipment: shipment._id,
-        client: client._id,
-        payload,
-    });
-    // Webhooks must never delay the staff/client response. Try promptly after it returns;
-    // the recurring worker keeps retrying if the target is unavailable.
-    setImmediate(() => processOutbox().catch((error) => console.error("Logistics outbox processing failed:", error)));
+
+    await OutboxMessage.updateOne(
+        { eventId },
+        {
+            $setOnInsert: {
+                eventId,
+                shipment: shipment._id,
+                client: client._id,
+                payload,
+            },
+        },
+        { upsert: true }
+    );
+
+    setImmediate(() => processOutbox().catch((error) =>
+        console.error("Logistics outbox processing failed:", error)
+    ));
+
+    return eventId;
+};
+
+// Append a shipment event, update shipment status, and queue its webhook.
+export const appendShipmentEvent = async (shipment, status, extra = {}) => {
+    const at = new Date();
+    const { actor = "logistics", ...shipmentUpdates } = extra;
+
+    shipment.status = status;
+    shipment.statusHistory.push({ status, at });
+    Object.assign(shipment, shipmentUpdates);
+    await shipment.save();
+
+    await queueShipmentWebhook(shipment, status, actor);
     return shipment;
 };
 
@@ -102,36 +122,4 @@ export const processOutbox = async () => {
         console.error(`Logistics webhook ${message.eventId} delivery failed:`, message.lastError);
     }
     return true;
-};
-
-// Find a client by its API key, returning the client document with the webhook secret if found and active
-export const findClientByKey = (apiKey) => {
-    const apiKeyHash = crypto.createHash("sha256").update(apiKey).digest("hex");
-    return Client.findOne({ apiKeyHash, isActive: true }).select("+webhookSecret");
-};
-// Ensure that a default client exists with the provided environment variables, creating or updating it as necessary
-export const ensureDefaultClient = async () => {
-    const apiKey = process.env.ESTORE_API_KEY || process.env.LOGISTICS_ESTORE_CLIENT_KEY;
-    const webhookUrl = process.env.ESTORE_WEBHOOK_URL || process.env.LOGISTICS_ESTORE_WEBHOOK_URL;
-    const webhookSecret = process.env.ESTORE_WEBHOOK_SECRET || process.env.LOGISTICS_WEBHOOK_SECRET;
-    if (!apiKey || !webhookUrl || !webhookSecret) {
-        return;
-    }
-    const apiKeyHash = crypto
-        .createHash("sha256")
-        .update(apiKey)
-        .digest("hex");
-    await Client.updateOne(
-        { name: "E-Store" },
-        {
-            $set: {
-                apiKeyHash,
-                webhookUrl,
-                webhookSecret,
-                isActive: true,
-            },
-            $setOnInsert: { name: "E-Store" },
-        },
-        { upsert: true, runValidators: true }
-    );
 };

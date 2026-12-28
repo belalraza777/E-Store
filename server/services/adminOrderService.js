@@ -92,6 +92,7 @@ export const updateOrderStatusLogic = async (orderId, orderStatus, paymentStatus
 // ADMIN: Send order to courier
 export const sendOrderToCourierLogic = async (orderId) => {
     const order = await Order.findById(orderId);
+
     if (!order) {
         const error = new Error("Order not found");
         error.statusCode = 404;
@@ -107,8 +108,9 @@ export const sendOrderToCourierLogic = async (orderId) => {
         throw error;
     }
 
-    const detail = await OrderDetail.findOne({ order: orderId });
-    if (!detail) {
+    const detailExists = await OrderDetail.exists({ order: orderId });
+
+    if (!detailExists) {
         const error = new Error("Order details not found");
         error.statusCode = 404;
         throw error;
@@ -116,22 +118,30 @@ export const sendOrderToCourierLogic = async (orderId) => {
 
     try {
         const shipment = await sendToCourier(orderId);
-        detail.pickupCode = shipment.pickupCode;
-        detail.shipmentStatus = shipment.status || detail.shipmentStatus || "created";
-        detail.shipmentSendStatus = "sent";
-        await detail.save();
-        if (detail.shipmentStatus === "created") {
-            try {
-                await addOrderStatusLog(orderId, "created", "logistics", {
-                    at: shipment.createdAt ? new Date(shipment.createdAt) : new Date(),
-                    eventId: `shipment:${orderId}:created`,
-                });
-            } catch (error) {
-                if (error?.code !== 11000) throw error;
+
+        // Save shipment details without overwriting a newer webhook status.
+        await OrderDetail.updateOne(
+            { order: orderId },
+            {
+                $set: {
+                    pickupCode: shipment.pickupCode,
+                    courierId: shipment.shipmentId,
+                    shipmentSendStatus: "sent",
+                },
             }
-        }
+        );
+
+        // Set initial status only if the webhook hasn't already set it.
+        await OrderDetail.updateOne(
+            { order: orderId, shipmentStatus: null },
+            { $set: { shipmentStatus: shipment.status || "created" } }
+        );
     } catch (error) {
-        await OrderDetail.updateOne({ order: orderId }, { $set: { shipmentSendStatus: "failed" } });
+        await OrderDetail.updateOne(
+            { order: orderId },
+            { $set: { shipmentSendStatus: "failed" } }
+        );
+
         error.statusCode = error.statusCode || 500;
         throw error;
     }
@@ -140,7 +150,10 @@ export const sendOrderToCourierLogic = async (orderId) => {
         .populate(ITEM_POPULATE)
         .populate("user", "name email");
 
-    return serializeOrder(await attachOrderStatusLogs(updated), { includePickupCode: true });
+    return serializeOrder(
+        await attachOrderStatusLogs(updated),
+        { includePickupCode: true }
+    );
 };
 
 /// ADMIN: Search and filter orders, one page at a time
