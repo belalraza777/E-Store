@@ -385,12 +385,13 @@ document.getElementById("login-form").addEventListener("submit", async (event) =
 
 document.getElementById("receive-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    const form = event.currentTarget;
     try {
         await api("/admin/warehouse/receive", {
             method: "POST",
             body: { pickupCode: document.getElementById("receive-code").value.trim().toUpperCase() },
         });
-        event.currentTarget.reset();
+        form.reset();
         await loadShipments();
         showMessage("Shipment received at the warehouse.");
     } catch (error) {

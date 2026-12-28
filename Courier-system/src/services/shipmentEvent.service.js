@@ -83,43 +83,51 @@ export const retryOutboxMessage = async (id) => {
     return message;
 };
 
-// Process the next unsent outbox message, sending it to the client's webhook and handling retries on failure
-export const processOutbox = async () => {
-    const message = await OutboxMessage.findOne({
-        sentAt: { $exists: false },
-        nextAttemptAt: { $lte: new Date() },
-    })
-        .sort({ createdAt: 1, _id: 1 })
-        .populate("client", "+webhookSecret");
-    if (!message) return false;
+// Send every due message. Only the oldest unsent message of each shipment may go,
+// so one failing shipment never blocks the others.
+let running = false;
 
-    const earlier = await OutboxMessage.exists({
-        shipment: message.shipment,
-        sentAt: { $exists: false },
-        _id: { $lt: message._id },
-    });
-    if (earlier) return false;
-
-    const body = JSON.stringify(message.payload);
-    const signature = crypto
-        .createHmac("sha256", message.client.webhookSecret)
-        .update(body)
-        .digest("hex");
+const sendMessage = async (id) => {
+    const message = await OutboxMessage.findById(id).populate("client", "+webhookSecret");
+    if (!message || message.sentAt) return;
 
     try {
+        const body = JSON.stringify(message.payload);
+        const signature = crypto
+            .createHmac("sha256", message.client.webhookSecret)
+            .update(body)
+            .digest("hex");
         await axios.post(message.client.webhookUrl, body, {
             headers: { "Content-Type": "application/json", "x-signature": signature },
             timeout: 5000,
         });
         message.sentAt = new Date();
         message.lastError = undefined;
-        await message.save();
     } catch (error) {
         message.attempts += 1;
-        message.lastError = error.response?.data?.message || error.message;
+        message.lastError = String(error.response?.data?.message || error.message).slice(0, 1000);
         message.nextAttemptAt = new Date(Date.now() + Math.min(60_000, 1000 * (2 ** message.attempts)));
-        await message.save();
         console.error(`Logistics webhook ${message.eventId} delivery failed:`, message.lastError);
     }
-    return true;
+    await message.save();
+};
+
+export const processOutbox = async () => {
+    if (running) return;
+    running = true;
+    try {
+        const pending = await OutboxMessage.find({ sentAt: { $exists: false } })
+            .sort({ createdAt: 1, _id: 1 })
+            .select("shipment nextAttemptAt")
+            .lean();
+        const seen = new Set();
+        for (const item of pending) {
+            const key = String(item.shipment);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            if (item.nextAttemptAt <= new Date()) await sendMessage(item._id);
+        }
+    } finally {
+        running = false;
+    }
 };

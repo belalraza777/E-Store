@@ -63,7 +63,7 @@ const previousStatuses = (status) => {
         picked_up: ["pickup_assigned"],
         at_warehouse: ["picked_up"],
         packed: ["at_warehouse"],
-        delivery_assigned: ["packed", "failed"],
+        delivery_assigned: ["packed", "failed", "delivery_assigned"],
         out_for_delivery: ["delivery_assigned"],
         failed: ["out_for_delivery"],
         delivered: ["out_for_delivery"],
@@ -95,6 +95,9 @@ const applyShipmentEvent = async (req, res) => {
     const update = {
         $set: {
             shipmentStatus: status,
+            ...(status === "created" && typeof payload.pickupCode === "string"
+                ? { pickupCode: payload.pickupCode, shipmentSendStatus: "sent" }
+                : {}),
             ...(typeof deliveryBoyName === "string" ? { deliveryBoyName } : {}),
             ...(typeof deliveryBoyPhone === "string" ? { deliveryBoyPhone } : {}),
             ...(status === "delivered" ? { deliveryStatus: "delivered" } : {}),

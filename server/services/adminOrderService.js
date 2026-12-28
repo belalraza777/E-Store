@@ -137,8 +137,9 @@ export const sendOrderToCourierLogic = async (orderId) => {
             { $set: { shipmentStatus: shipment.status || "created" } }
         );
     } catch (error) {
+        // Do not mark as failed if the webhook already confirmed the shipment.
         await OrderDetail.updateOne(
-            { order: orderId },
+            { order: orderId, shipmentStatus: null },
             { $set: { shipmentSendStatus: "failed" } }
         );
 
