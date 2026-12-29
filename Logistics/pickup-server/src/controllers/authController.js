@@ -13,9 +13,9 @@ const sameSecret = (provided, expected) => {
 
 export const adminLogin = (req, res) => {
     const { loginId, password } = req.body || {};
-    const expectedId = process.env.PICKUP_ADMIN_LOGIN_ID;
-    const expectedPassword = process.env.PICKUP_ADMIN_PASSWORD;
-    const secret = process.env.PICKUP_JWT_SECRET;
+    const expectedId = process.env.ADMIN_LOGIN_ID;
+    const expectedPassword = process.env.ADMIN_PASSWORD;
+    const secret = process.env.JWT_SECRET;
     if (!expectedId || !expectedPassword || !secret) {
         return res.status(503).json({ message: "Admin login is not configured" });
     }
@@ -36,11 +36,11 @@ export const boyLogin = async (req, res, next) => {
         if (!boy || !boy.isActive || typeof password !== "string" || !(await bcrypt.compare(password, boy.password))) {
             return res.status(401).json({ message: "Invalid credentials" });
         }
-        if (!process.env.PICKUP_JWT_SECRET) return res.status(503).json({ message: "Login is not configured" });
+        if (!process.env.JWT_SECRET) return res.status(503).json({ message: "Login is not configured" });
         return res.status(200).json({
             token: jwt.sign(
                 { role: "boy", id: boy.id, name: boy.name },
-                process.env.PICKUP_JWT_SECRET,
+                process.env.JWT_SECRET,
                 { expiresIn: "12h" }
             ),
         });

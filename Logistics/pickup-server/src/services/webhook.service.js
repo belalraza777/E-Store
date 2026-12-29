@@ -3,7 +3,7 @@ import crypto from "crypto";
 
 export const notifyLogistics = async (payload) => {
     const url = process.env.LOGISTICS_WEBHOOK_URL;
-    const secret = process.env.PICKUP_WEBHOOK_SECRET;
+    const secret = process.env.WEBHOOK_SECRET;
     if (!url || !secret) throw new Error("Logistics webhook is not configured");
 
     const body = JSON.stringify(payload);

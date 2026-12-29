@@ -11,7 +11,7 @@ import {
     updateDuty,
     updatePickupStatus,
 } from "../controllers/pickupController.js";
-import { requireAdmin, requireApiKey, requireBoy } from "../middleware/auth.js";
+import { requireAdmin, requireApiKey, requireBoy } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
