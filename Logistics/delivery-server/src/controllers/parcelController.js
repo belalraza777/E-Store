@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import DeliveryBoy from "../models/DeliveryBoy.js";
 import Parcel from "../models/Parcel.js";
-import { sendToLogistics, sendWebhook } from "../services/webhook.service.js";
+import { notifyLogistics } from "../services/webhook.service.js";
 
 const OPEN_STATUSES = ["assigned", "out_for_delivery"];
 const PARCEL_STATUSES = ["assigned", ...OPEN_STATUSES.slice(1), "delivered", "failed"];
@@ -17,61 +17,6 @@ const boyParcelResponse = (parcel) => {
     const data = parcel.toObject ? parcel.toObject() : parcel;
     delete data.deliveryCode;
     return data;
-};
-
-export const createParcel = async (req, res, next) => {
-    try {
-        const { orderId, deliveryBoyId } = req.body;
-        if (typeof orderId === "string" && orderId.trim()) {
-            const existing = await Parcel.findOne({ orderId: orderId.trim() }).populate(
-                "deliveryBoy",
-                "name"
-            );
-            if (existing) return res.status(200).json(parcelResponse(existing));
-        }
-
-        if (!mongoose.isValidObjectId(deliveryBoyId)) {
-            return res.status(400).json({ message: "Delivery boy not found" });
-        }
-
-        const boy = await DeliveryBoy.findById(deliveryBoyId).select("name city isActive isOnDuty");
-        if (!boy) return res.status(400).json({ message: "Delivery boy not found" });
-        if (!boy.isActive) return res.status(400).json({ message: "Delivery boy is inactive" });
-        if (!boy.isOnDuty) return res.status(400).json({ message: "Delivery boy is not on duty" });
-
-        const city = typeof req.body.city === "string" ? req.body.city.trim().toLowerCase() : "";
-        if (city !== boy.city) {
-            return res.status(400).json({ message: "Delivery boy belongs to a different city" });
-        }
-
-        const parcel = await Parcel.create({
-            orderId,
-            customerName: req.body.customerName,
-            customerPhone: req.body.customerPhone,
-            address: req.body.address,
-            city,
-            postalCode: req.body.postalCode,
-            codAmount: req.body.codAmount,
-            deliveryBoy: boy._id,
-            status: "assigned",
-            statusHistory: [{ status: "assigned" }],
-        });
-        await parcel.populate("deliveryBoy", "name");
-        return res.status(201).json(parcelResponse(parcel));
-    } catch (error) {
-        if (error?.code === 11000 && typeof req.body.orderId === "string") {
-            try {
-                const existing = await Parcel.findOne({ orderId: req.body.orderId.trim() }).populate(
-                    "deliveryBoy",
-                    "name"
-                );
-                if (existing) return res.status(200).json(parcelResponse(existing));
-            } catch (lookupError) {
-                return next(lookupError);
-            }
-        }
-        return next(error);
-    }
 };
 
 export const assignShipment = async (req, res, next) => {
@@ -138,60 +83,6 @@ export const assignShipment = async (req, res, next) => {
         });
     } catch (error) {
         if (error?.code === 11000) return res.status(409).json({ message: "Delivery assignment already exists" });
-        return next(error);
-    }
-};
-
-export const retryFailedParcel = async (req, res, next) => {
-    try {
-        const { deliveryBoyId } = req.body;
-        if (!mongoose.isValidObjectId(deliveryBoyId)) {
-            return res.status(400).json({ message: "Delivery person not found" });
-        }
-
-        const parcel = await Parcel.findOne({ orderId: req.params.orderId });
-        if (!parcel) return res.status(404).json({ message: "Parcel not found" });
-        if (parcel.status !== "failed") {
-            return res.status(409).json({ message: "Only failed deliveries can be retried" });
-        }
-
-        const boy = await DeliveryBoy.findById(deliveryBoyId).select(
-            "name phone city isActive isOnDuty"
-        );
-        if (!boy) return res.status(400).json({ message: "Delivery person not found" });
-        if (!boy.isActive) return res.status(400).json({ message: "Delivery person is inactive" });
-        if (!boy.isOnDuty) return res.status(400).json({ message: "Delivery person is off duty" });
-        if (boy.city !== parcel.city) {
-            return res.status(400).json({ message: "Delivery person belongs to a different city" });
-        }
-
-        const at = new Date();
-        const updated = await Parcel.findOneAndUpdate(
-            { _id: parcel._id, status: "failed" },
-            {
-                $set: {
-                    status: "assigned",
-                    deliveryBoy: boy._id,
-                    failReason: "",
-                },
-                $push: { statusHistory: { status: "retry_assigned", at } },
-            },
-            { new: true }
-        ).populate("deliveryBoy", "name phone");
-
-        if (!updated) {
-            return res.status(409).json({ message: "Delivery state changed; refresh and try again" });
-        }
-
-        await sendWebhook({
-            orderId: updated.orderId,
-            status: "retry_assigned",
-            at: at.toISOString(),
-            deliveryBoyName: boy.name,
-            deliveryBoyPhone: boy.phone,
-        });
-        return res.status(200).json(parcelResponse(updated));
-    } catch (error) {
         return next(error);
     }
 };
@@ -300,17 +191,12 @@ export const updateParcelStatus = async (req, res, next) => {
             ...(status === "failed" ? { failReason: updated.failReason } : {}),
             ...(status === "delivered" ? { codCollected: updated.codCollected } : {}),
         };
-        if (updated.deliveryCode) {
-            // The delivery state is durable before notification. A service outage
-            // must not make the boy repeat a completed operation.
-            setImmediate(() => sendToLogistics({ ...webhook, code: updated.deliveryCode }).catch((error) =>
-                console.error("Delivery webhook failed:", error.message)
-            ));
-        } else {
-            setImmediate(() => sendWebhook({ orderId: updated.orderId, ...webhook }).catch((error) =>
-                console.error("Legacy delivery webhook failed:", error.message)
-            ));
-        }
+        // Save the delivery update first. A temporary Logistics outage must not
+        // make the delivery person repeat an already completed status change.
+        setImmediate(() => notifyLogistics({
+            ...webhook,
+            code: updated.deliveryCode,
+        }).catch((error) => console.error("Delivery webhook failed:", error.message)));
         return res.status(200).json(boyParcelResponse(updated));
     } catch (error) {
         return next(error);

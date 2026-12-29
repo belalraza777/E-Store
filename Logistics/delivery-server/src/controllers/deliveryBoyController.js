@@ -57,7 +57,7 @@ export const createDeliveryBoy = async (req, res, next) => {
             name,
             phone,
             city: typeof city === "string" ? city.trim().toLowerCase() : city,
-            password: await bcrypt.hash(password, 10),
+            password: await bcrypt.hash(password, 12),
         });
 
         return res.status(201).json(publicBoy(boy));
@@ -133,7 +133,12 @@ export const updateDeliveryBoy = async (req, res, next) => {
             if (field in req.body) boy[field] = req.body[field];
         }
         if ("city" in req.body) boy.city = nextCity;
-        if ("password" in req.body) boy.password = await bcrypt.hash(req.body.password, 10);
+        if ("password" in req.body) {
+            if (req.body.password.length < 8) {
+                return res.status(400).json({ message: "Password must be at least 8 characters" });
+            }
+            boy.password = await bcrypt.hash(req.body.password, 12);
+        }
         if ("isActive" in req.body) {
             boy.isActive = req.body.isActive;
             if (deactivating) boy.isOnDuty = false;
@@ -148,15 +153,9 @@ export const updateDeliveryBoy = async (req, res, next) => {
 
 export const getMe = async (req, res, next) => {
     try {
-        const boy = await DeliveryBoy.findById(req.boy.id).select("name phone city isOnDuty").lean();
-        if (!boy) return res.status(404).json({ message: "Delivery boy not found" });
-
-        return res.status(200).json({
-            name: boy.name,
-            phone: boy.phone,
-            city: boy.city,
-            isOnDuty: boy.isOnDuty,
-        });
+        const boy = await DeliveryBoy.findById(req.boy.id);
+        if (!boy || !boy.isActive) return res.status(401).json({ message: "Account is inactive" });
+        return res.status(200).json(publicBoy(boy));
     } catch (error) {
         return next(error);
     }
@@ -168,19 +167,13 @@ export const updateDuty = async (req, res, next) => {
             return res.status(400).json({ message: "isOnDuty must be a boolean" });
         }
 
-        const boy = await DeliveryBoy.findByIdAndUpdate(
-            req.boy.id,
+        const boy = await DeliveryBoy.findOneAndUpdate(
+            { _id: req.boy.id, isActive: true },
             { $set: { isOnDuty: req.body.isOnDuty } },
             { new: true, runValidators: true }
-        ).select("name phone city isOnDuty");
-        if (!boy) return res.status(404).json({ message: "Delivery boy not found" });
-
-        return res.status(200).json({
-            name: boy.name,
-            phone: boy.phone,
-            city: boy.city,
-            isOnDuty: boy.isOnDuty,
-        });
+        );
+        if (!boy) return res.status(401).json({ message: "Account is inactive" });
+        return res.status(200).json(publicBoy(boy));
     } catch (error) {
         return next(error);
     }

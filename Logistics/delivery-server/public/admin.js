@@ -37,7 +37,7 @@ document.addEventListener("alpine:init", () => {
         async login() {
             this.saving = true;
             try {
-                const result = await window.api("/auth/admin/login", {
+                const result = await window.api("/admin/login", {
                     method: "POST",
                     body: { loginId: this.loginId.trim(), password: this.password },
                 });
