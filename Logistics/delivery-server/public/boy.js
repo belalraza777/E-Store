@@ -24,8 +24,9 @@ document.addEventListener("alpine:init", () => {
         },
 
         notify(message, type = "success") {
-            this.message = message;
-            this.messageType = type;
+            // this.message = message;
+            // this.messageType = type;
+            alert(message);
         },
 
         boyApi(path, options = {}) {

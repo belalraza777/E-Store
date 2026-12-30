@@ -10,14 +10,16 @@ document.addEventListener("alpine:init", () => {
 });
 const loginPanel = document.getElementById("login-panel");
 const operations = document.getElementById("operations");
-const message = document.getElementById("message");
+// const message = document.getElementById("message");
 const shipmentsContainer = document.getElementById("shipments");
 const outboxContainer = document.getElementById("outbox");
 let shipments = [];
 
 const showMessage = (text, isError = false) => {
-    message.textContent = text;
-    message.className = `message ${isError ? "message--error" : "message--success"}`;
+    // const message = document.getElementById("message");
+    // message.textContent = text;
+    // message.className = `message ${isError ? "message--error" : "message--success"}`;
+    alert(text);
 };
 
 const api = async (path, options = {}, authenticated = true) => {

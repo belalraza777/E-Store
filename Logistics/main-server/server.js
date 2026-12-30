@@ -3,17 +3,17 @@ dotenv.config();
 
 import mongoose from "mongoose";
 import app from "./app.js";
-import { processOutbox } from "./src/services/shipmentEvent.service.js";
+import { processWebhooks } from "./src/services/webhook.service.js";
 
 const startServer = async () => {
     await mongoose.connect(process.env.MONGO_URI);
-    const outboxTimer = setInterval(() => {
-        processOutbox().catch((error) => console.error("Logistics outbox processing failed:", error));
+    const webhookTimer = setInterval(() => {
+        processWebhooks().catch((error) => console.error("Webhook processing failed:", error));
     }, 5000);
-    outboxTimer.unref();
-    await processOutbox();
+    webhookTimer.unref();
+    await processWebhooks();
     const port = process.env.PORT || 3001;
-    app.listen(port, () => console.log(`Courier system running on port ${port}`));
+    app.listen(port, () => console.log(`Logistics system running on port ${port}`));
 };
 
 startServer().catch((error) => {

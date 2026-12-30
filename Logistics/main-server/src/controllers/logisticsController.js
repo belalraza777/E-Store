@@ -10,7 +10,7 @@ import {
     processServiceWebhook,
     receiveAtWarehouse,
 } from "../services/logistics.service.js";
-import { listOutboxFailures, retryOutboxMessage } from "../services/shipmentEvent.service.js";
+import { listOutboxFailures, retryOutboxMessage } from "../services/webhook.service.js";
 
 
 export const createClientShipment = async (req, res, next) => {
