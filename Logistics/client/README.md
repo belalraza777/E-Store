@@ -1,16 +1,57 @@
-# React + Vite
+# Logistics Operations app (React)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+One React app for every screen of the three services. The backends stay separate and unchanged.
 
-Currently, two official plugins are available:
+| Login | Who | Uses |
+|---|---|---|
+| `/login/logistics` | Logistics staff | `main-server` |
+| `/login/pickup-admin` | Pickup admin | `pickup-server` |
+| `/login/pickup-boy` | Pickup boy (phone) | `pickup-server` |
+| `/login/delivery-admin` | Delivery admin | `delivery-server` |
+| `/login/delivery-boy` | Delivery boy (phone) | `delivery-server` |
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Each login has its own session, so being logged in to one never logs you out of another.
 
-## React Compiler
+## Run it
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. Start the three servers (default ports: Logistics 3001, Delivery 3002, Pickup 3003).
+2. `cp .env.example .env` (a copy is already included). Change the `*_TARGET` lines if your ports differ.
+3. `npm install`
+4. `npm run dev`, then open the address Vite prints.
 
-## Expanding the ESLint configuration
+The app calls `/api/logistics`, `/api/pickup` and `/api/delivery`. Vite forwards them to the real servers, so there are no CORS problems. For production, serve `dist/` (`npm run build`) with nginx and add the same three `/api/...` proxy rules.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## First-time setup of E-Store
+
+1. Log in as Logistics staff, open **Clients**, create a client with E-Store's webhook URL (`https://<your-store>/webhooks/courier`).
+2. Copy the **API key** into E-Store as `COURIER_API_KEY` and the **webhook secret** as `LOGISTICS_WEBHOOK_SECRET`. They are shown only once. Restart E-Store.
+
+## Scripts
+
+| Command | Does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Production build into `dist/` |
+| `npm run lint` | Lint |
+| `npm test` | 29 component and API tests (no server needed) |
+
+## Folder map
+
+```
+src/
+  config/areas.js       the five logins: fields, storage, home page, sidebar links
+  store/authStore.js    one token per area (staff and admins: sessionStorage, boys: localStorage)
+  services/api/         one axios instance per service and role (adds token, handles 401 and errors)
+  services/             one file per topic: shipments, clients, pickup, delivery, auth
+  hooks/useFetch.js     load data, reload, loading and error
+  lib/                  status words and colours, formatting
+  components/           shared pieces (layout, table, badges, QR scanner, QR label, boys manager)
+  pages/<service>/<role>/   the screens
+```
+
+## Good to know
+
+- **Camera scanning needs HTTPS** (or localhost). Typing the code always works.
+- The delivery server wants the delivery code on **every** step, so the boy's code box is on each parcel card and is sent with each button.
+- Boy screens never receive pickup or delivery codes. Only Logistics staff can see them (pickup code in the list, delivery code when packing).
+- The Logistics dashboard counts come from the full shipment list, because the server does not paginate yet.

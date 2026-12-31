@@ -9,7 +9,7 @@ const getAllowedOrigins = () => {
     const configuredOrigins = process.env.FRONTEND_URL;
 
     if (!configuredOrigins) {
-        return ["http://localhost:5173"];
+        return ["http://localhost:5173","http://localhost:5174"];
     }
 
     return configuredOrigins

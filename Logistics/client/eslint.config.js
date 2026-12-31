@@ -18,4 +18,9 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  {
+    // test files use the vitest globals (describe, it, expect, vi, ...)
+    files: ['src/__tests__/**', 'vitest.setup.js'],
+    languageOptions: { globals: { ...globals.browser, ...globals.vitest } },
+  },
 ])
