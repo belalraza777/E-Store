@@ -100,7 +100,8 @@ export default function AdminOrderDetail() {
     }
   };
 
-  const courierStatus = order?.shipmentStatus || order?.courierStatus || 'none';
+  const logisticsStatus = order?.shipmentStatus || (order?.shipmentSendStatus === 'failed' ? 'send_failed' : 'not_sent');
+  const hasLogisticsShipment = Boolean(order?.shipmentStatus || order?.shipmentSendStatus === 'sent');
 
   const formatStatus = (status) => status?.replace(/_/g, ' ') || 'unknown';
   const formatDate = (date) => new Date(date).toLocaleString();
@@ -168,10 +169,10 @@ export default function AdminOrderDetail() {
             <h2>Fulfillment</h2>
           </div>
           <div className="admin-order-detail-page__card-body">
-            <p>Shipment: {formatStatus(courierStatus)}</p>
+            <p>Logistics shipment: {formatStatus(logisticsStatus)}</p>
             {order.shipmentSendStatus === 'failed' && <p role="alert">Shipment send failed. Retry from the orders list.</p>}
             {order.pickupCode && <p>Pickup code: {order.pickupCode}</p>}
-            {order.courierId && <p>Courier ID: {order.courierId}</p>}
+            {order.courierId && <p>Logistics shipment ID: {order.courierId}</p>}
             {order.deliveryBoyName && <p>Delivery person: {order.deliveryBoyName}</p>}
             {order.deliveryBoyPhone && (
               <p>Delivery phone: <a href={`tel:${order.deliveryBoyPhone}`}>{order.deliveryBoyPhone}</a></p>
@@ -284,7 +285,7 @@ export default function AdminOrderDetail() {
           submitting={submitting}
           paymentMethod={order.paymentMethod}
           orderStatus={order.orderStatus}
-          courierStatus={courierStatus}
+          hasLogisticsShipment={hasLogisticsShipment}
           onChange={handleChange}
           onSubmit={handleSubmit}
         />

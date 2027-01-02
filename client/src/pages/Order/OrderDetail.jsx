@@ -82,10 +82,10 @@ export default function OrderDetail() {
   const order = currentOrder;
   const shippingFee = Number(order.shippingFee) || 0;
   const currentStepIndex = getCurrentStepIndex(order.orderStatus);
-  const shipmentStatus = order.shipmentStatus || order.courierStatus || 'none';
+  const shipmentStatus = order.shipmentStatus || (order.shipmentSendStatus === 'failed' ? 'send_failed' : 'not_sent');
   const canCancelOrder = order.orderStatus !== 'cancelled' &&
     order.orderStatus !== 'delivered' &&
-    !['picked_up', 'at_warehouse', 'packed', 'delivery_assigned', 'out_for_delivery', 'failed', 'delivered', 'handed_over']
+    !['picked_up', 'at_warehouse', 'packed', 'delivery_assigned', 'out_for_delivery', 'failed', 'delivered']
       .includes(shipmentStatus);
 
   return (

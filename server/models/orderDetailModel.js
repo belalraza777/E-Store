@@ -77,25 +77,15 @@ const orderDetailSchema = new mongoose.Schema(
             ],
             default: null,
         },
-        pickupCode: { type: String, trim: true },// Code provided by the courier for pickup verification
+        pickupCode: { type: String, trim: true },// Code provided by Logistics for pickup verification
         shipmentSendStatus: {
             type: String,
             enum: ["pending", "sent", "failed"],
             default: "pending",
         },
-        courierId: { type: String, trim: true },// ID provided by the courier for tracking purposes
-        courierStatus: {
-            type: String,
-            enum: ["none", "received", "packed", "handed_over", "failed"],
-            default: "none",
-        },
+        courierId: { type: String, trim: true },// Logistics shipment ID used for tracking
         deliveryBoyName: { type: String, trim: true },
         deliveryBoyPhone: { type: String, trim: true },
-        deliveryStatus: {
-            type: String,
-            enum: ["pending", "out_for_delivery", "delivered", "failed"],
-            default: "pending",
-        },
     },
     { timestamps: true }
 );

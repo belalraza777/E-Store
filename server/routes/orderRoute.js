@@ -45,7 +45,7 @@ router.get(
     asyncWrapper(adminOrderController.getOrdersPage)
 );
 
-// ADMIN: send an eligible order to the courier
+// ADMIN: create a Logistics shipment for an eligible order
 router.post(
     "/:id/send-to-courier",
     verifyAuth,

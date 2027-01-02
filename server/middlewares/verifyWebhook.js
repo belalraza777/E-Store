@@ -27,7 +27,4 @@ const createWebhookVerifier = (secretName) => (req, res, next) => {
     next();
 };
 
-const verifyWebhook = createWebhookVerifier("WEBHOOK_SECRET");
 export const verifyLogisticsWebhook = createWebhookVerifier("LOGISTICS_WEBHOOK_SECRET");
-
-export default verifyWebhook;

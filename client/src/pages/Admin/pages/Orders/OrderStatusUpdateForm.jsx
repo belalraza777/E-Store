@@ -9,7 +9,7 @@ export default function OrderStatusUpdateForm({
   submitting,
   paymentMethod,
   orderStatus,
-  courierStatus,
+  hasLogisticsShipment,
   onChange,
   onSubmit,
 }) {
@@ -39,12 +39,12 @@ export default function OrderStatusUpdateForm({
               >
                 <option value="">Select status</option>
                 <option value="placed">Placed</option>
-                <option value="shipped" disabled={courierStatus !== 'none'}>Shipped</option>
-                <option value="delivered" disabled={courierStatus !== 'none'}>Delivered</option>
+                <option value="shipped" disabled={hasLogisticsShipment}>Shipped</option>
+                <option value="delivered" disabled={hasLogisticsShipment}>Delivered</option>
                 {orderStatus === 'cancelled' && <option value="cancelled" disabled>Cancelled</option>}
               </select>
-              {courierStatus !== 'none' && (
-                <small>Courier and delivery updates control fulfillment after handoff.</small>
+              {hasLogisticsShipment && (
+                <small>Logistics updates control fulfillment after handoff.</small>
               )}
             </div>
 

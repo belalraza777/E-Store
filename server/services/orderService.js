@@ -224,7 +224,7 @@ export const getOrderByIdLogic = async (orderId, userId) => {
 
 /* =====================================================
    CANCEL ORDER (by the customer)
-   Steps: Checks -> Claim cancellation -> Cancel courier shipment -> Complete cancellation -> Restore stock -> Refund if needed -> Send email
+   Steps: Checks -> Claim cancellation -> Cancel Logistics shipment -> Complete cancellation -> Restore stock -> Refund if needed -> Send email
    ===================================================== */
 export const cancelOrderLogic = async (orderId, userId, reason) => {
     // 1. Checks
@@ -282,7 +282,7 @@ export const cancelOrderLogic = async (orderId, userId, reason) => {
         throw httpError(400, "Order cancellation is already in progress or unavailable");
     }
 
-    // 3. Cancel courier shipment first.
+    // 3. Cancel the Logistics shipment first.
     try {
         if (
             shipmentStatus ||
@@ -291,7 +291,7 @@ export const cancelOrderLogic = async (orderId, userId, reason) => {
             await cancelCourier(order._id);
         }
     } catch (error) {
-        // Restore original order status if courier cancellation fails.
+        // Restore original order status if Logistics cancellation fails.
         await Order.updateOne(
             { _id: orderId, orderStatus: "cancellation_pending" },
             { $set: { orderStatus: order.orderStatus } }

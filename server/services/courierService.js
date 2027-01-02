@@ -2,10 +2,22 @@ import axios from "axios";
 import Order from "../models/orderModel.js";
 
 const LOGISTICS_TIMEOUT = 5000;
+const LOGISTICS_SHIPMENT_STATUSES = new Set([
+    "created",
+    "pickup_assigned",
+    "picked_up",
+    "at_warehouse",
+    "packed",
+    "delivery_assigned",
+    "out_for_delivery",
+    "failed",
+    "delivered",
+    "cancelled",
+]);
 
 const logisticsConfig = () => {
-    const baseUrl = (process.env.LOGISTICS_URL || process.env.COURIER_URL || "").replace(/\/+$/, "");
-    const clientKey = process.env.LOGISTICS_CLIENT_KEY || process.env.COURIER_API_KEY;
+    const baseUrl = (process.env.LOGISTICS_URL || "").replace(/\/+$/, "");
+    const clientKey = process.env.LOGISTICS_CLIENT_KEY;
 
     if (!baseUrl || !clientKey) {
         const error = new Error("Logistics service is not configured");
@@ -100,7 +112,8 @@ export const sendToCourier = async (orderId) => {
             ![200, 201].includes(response.status) ||
             !shipment?.shipmentId ||
             shipment.reference !== String(order._id) ||
-            !shipment.pickupCode
+            !shipment.pickupCode ||
+            !LOGISTICS_SHIPMENT_STATUSES.has(shipment.status)
         ) {
             const statusCode = response.status >= 400 && response.status < 500
                 ? response.status

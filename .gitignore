@@ -2,6 +2,8 @@ docs/
 docs/*.md
 docs/*.txt
 docs/*
+!docs/
+!docs/fulfillment-flow.md
 
 **/node_modules/
 .env*

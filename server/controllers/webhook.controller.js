@@ -100,10 +100,6 @@ const applyShipmentEvent = async (req, res) => {
                 : {}),
             ...(typeof deliveryBoyName === "string" ? { deliveryBoyName } : {}),
             ...(typeof deliveryBoyPhone === "string" ? { deliveryBoyPhone } : {}),
-            ...(status === "delivered" ? { deliveryStatus: "delivered" } : {}),
-            ...(status === "out_for_delivery" ? { deliveryStatus: "out_for_delivery" } : {}),
-            ...(status === "failed" ? { deliveryStatus: "failed" } : {}),
-            ...(status === "delivery_assigned" ? { deliveryStatus: "pending" } : {}),
         },
     };
 

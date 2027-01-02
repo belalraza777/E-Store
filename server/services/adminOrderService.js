@@ -62,12 +62,6 @@ export const updateOrderStatusLogic = async (orderId, orderStatus, paymentStatus
     }
     const orderStatusChanged = order.orderStatus !== nextOrderStatus;
     order.orderStatus = nextOrderStatus;
-    if (order.orderStatus === "shipped") {
-        order.detail.deliveryStatus = "out_for_delivery";
-    }
-    if (order.orderStatus === "delivered") {
-        order.detail.deliveryStatus = "delivered";
-    }
     if (paymentStatus && paymentStatus.trim() !== order.paymentStatus) {
         // An online payment can only be changed by the verified Razorpay flow
         // (or its signed webhook). Otherwise an admin edit could make an
@@ -89,7 +83,7 @@ export const updateOrderStatusLogic = async (orderId, orderStatus, paymentStatus
     return serializeOrder(await attachOrderStatusLogs(order), { includePickupCode: true });
 };
 
-// ADMIN: Send order to courier
+// ADMIN: Send order to Logistics
 export const sendOrderToCourierLogic = async (orderId) => {
     const order = await Order.findById(orderId);
 
@@ -103,7 +97,7 @@ export const sendOrderToCourierLogic = async (orderId) => {
         order.orderStatus !== "placed" ||
         (order.paymentMethod !== "COD" && order.paymentStatus !== "paid")
     ) {
-        const error = new Error("Order is not ready to send to courier");
+        const error = new Error("Order is not ready to send to Logistics");
         error.statusCode = 400;
         throw error;
     }
@@ -134,7 +128,7 @@ export const sendOrderToCourierLogic = async (orderId) => {
         // Set initial status only if the webhook hasn't already set it.
         await OrderDetail.updateOne(
             { order: orderId, shipmentStatus: null },
-            { $set: { shipmentStatus: shipment.status || "created" } }
+            { $set: { shipmentStatus: shipment.status } }
         );
     } catch (error) {
         // Do not mark as failed if the webhook already confirmed the shipment.

@@ -136,11 +136,11 @@ const getOrderHistory = tool(
       const result = `Your recent orders (${orders.length}):\n\n${orders
         .map((o, i) => {
           const items = (o.detail?.items || []).map((it) => `${it.product?.title || "Unknown"} x${it.quantity}`).join(", ");
-          const tracking = `Courier: ${fmtStatus(o.detail?.courierStatus || "none")} | Delivery: ${fmtStatus(o.detail?.deliveryStatus || "pending")}`;
+          const logistics = `Logistics: ${fmtStatus(o.detail?.shipmentStatus || (o.detail?.shipmentSendStatus === "failed" ? "send_failed" : "not_sent"))}`;
           const deliveryBoy = o.detail?.deliveryBoyName
             ? `\n   Delivery person: ${o.detail.deliveryBoyName}${o.detail.deliveryBoyPhone ? ` (${o.detail.deliveryBoyPhone})` : ""}`
             : "";
-          return `${i + 1}. Order #${o._id}\n   Order status: ${fmtStatus(o.orderStatus)} | Payment: ${o.paymentStatus} (${o.paymentMethod}) | Total: ₹${o.totalAmount}\n   ${tracking}${deliveryBoy}\n   Items: ${items}\n   Placed: ${new Date(o.createdAt).toLocaleDateString("en-IN")}`;
+          return `${i + 1}. Order #${o._id}\n   Order status: ${fmtStatus(o.orderStatus)} | Payment: ${o.paymentStatus} (${o.paymentMethod}) | Total: ₹${o.totalAmount}\n   ${logistics}${deliveryBoy}\n   Items: ${items}\n   Placed: ${new Date(o.createdAt).toLocaleDateString("en-IN")}`;
         })
         .join("\n\n")}`;
 
@@ -151,7 +151,7 @@ const getOrderHistory = tool(
   },
   {
     name: "getOrderHistory",
-    description: "View recent orders with current order, courier, and delivery statuses, driver details, payment, amount, and items.",
+    description: "View recent orders with current order and Logistics shipment statuses, driver details, payment, amount, and items.",
     schema: z.object({
       limit: z.number().min(1).max(20).default(5).describe("Number of recent orders (default 5)."),
     }),
@@ -176,8 +176,7 @@ const getOrderDetails = tool(
         .join("\n");
 
       const tracking = [
-        `   Courier    : ${fmtStatus(order.detail?.courierStatus || "none")}`,
-        `   Delivery   : ${fmtStatus(order.detail?.deliveryStatus || "pending")}`,
+        `   Logistics  : ${fmtStatus(order.detail?.shipmentStatus || (order.detail?.shipmentSendStatus === "failed" ? "send_failed" : "not_sent"))}`,
         order.detail?.deliveryBoyName ? `   Delivery person: ${order.detail.deliveryBoyName}` : null,
         order.detail?.deliveryBoyPhone ? `   Delivery phone : ${order.detail.deliveryBoyPhone}` : null,
       ].filter(Boolean);
@@ -204,7 +203,7 @@ const getOrderDetails = tool(
   },
   {
     name: "getOrderDetails",
-    description: "Get an order's current order, courier, and delivery statuses, delivery person details, payment, address, and items.",
+    description: "Get an order's order status and Logistics shipment status, delivery person details, payment, address, and items.",
     schema: z.object({
       orderId: z.string().describe("The order ID to look up."),
     }),

@@ -49,30 +49,27 @@ export default function AdminOrders() {
     loadOrders();
   }, [loadOrders]);
 
-  // Handle sending an order to the courier
-  const handleSendToCourier = async (orderId) => {
+  // Create the order's shipment in Logistics
+  const handleSendToLogistics = async (orderId) => {
     if (sendingOrderId) return;
     setSendingOrderId(orderId);
     const result = await sendOrderToCourier(orderId);
     setSendingOrderId(null);
     if (result.success) {
-      toast.success(result.message || 'Order sent to courier');
+      toast.success(result.message || 'Order sent to Logistics');
     } else {
-      toast.error(result.message || 'Failed to send order to courier');
+      toast.error(result.message || 'Failed to send order to Logistics');
     }
   };
 
-  // Helper functions for order status and courier status formatting
-  const canSendToCourier = (order) =>
+  // Helper functions for order and shipment status formatting
+  const canSendToLogistics = (order) =>
     order.orderStatus === 'placed' &&
     (order.paymentMethod === 'COD' || order.paymentStatus === 'paid') &&
     !order.shipmentStatus &&
-    order.courierStatus === 'none' &&
     order.shipmentSendStatus !== 'sent';
 
   const formatStatus = (status) => status?.replace(/_/g, ' ') || 'unknown';
-  const formatCourierStatus = (status) =>
-    !status || status === 'none' ? 'Not sent' : formatStatus(status);
 
   const stats = orderStats || { total: 0, placed: 0, shipped: 0, delivered: 0, cancelled: 0 };
   const cities = orderCities || [];
@@ -261,15 +258,15 @@ export default function AdminOrders() {
                           <Link to={`/admin/orders/${order._id}`} className="admin-orders-page__action-hint">
                             View
                           </Link>
-                          {canSendToCourier(order) && (
+                          {canSendToLogistics(order) && (
                             <button
                               type="button"
                               className="admin-orders-page__send-courier-btn"
-                              onClick={() => handleSendToCourier(order._id)}
+                              onClick={() => handleSendToLogistics(order._id)}
                               disabled={sendingOrderId !== null}
                             >
                               <FiSend />
-                              {sendingOrderId === order._id ? 'Sending...' : 'Send to courier'}
+                              {sendingOrderId === order._id ? 'Sending...' : 'Send to Logistics'}
                             </button>
                           )}
                         </div>
