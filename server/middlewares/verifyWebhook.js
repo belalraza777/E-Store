@@ -1,8 +1,8 @@
 import crypto from "crypto";
 
-const verifyWebhook = (req, res, next) => {
+const createWebhookVerifier = (secretName) => (req, res, next) => {
     const signature = req.headers["x-signature"];
-    const secret = process.env.WEBHOOK_SECRET;
+    const secret = process.env[secretName];
     const rawBody = req.rawBody;
 
     if (typeof signature !== "string" || !secret || !Buffer.isBuffer(rawBody)) {
@@ -27,4 +27,4 @@ const verifyWebhook = (req, res, next) => {
     next();
 };
 
-export default verifyWebhook;
+export const verifyLogisticsWebhook = createWebhookVerifier("LOGISTICS_WEBHOOK_SECRET");

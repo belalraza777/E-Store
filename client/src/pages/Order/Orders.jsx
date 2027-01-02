@@ -2,7 +2,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import useOrderStore from '../../store/orderStore';
-import { toast } from 'sonner';
 import Skeleton from '../../components/ui/Skeleton/Skeleton.jsx';
 import './Orders.css';
 
@@ -33,8 +32,8 @@ export default function Orders() {
     };
 
     const formatStatus = (status) => status?.replace(/_/g, ' ') || 'pending';
-    const formatCourierStatus = (status) =>
-        !status || status === 'none' ? 'Not sent' : formatStatus(status);
+    const logisticsStatus = order =>
+        formatStatus(order.shipmentStatus || (order.shipmentSendStatus === 'failed' ? 'send_failed' : 'not_sent'));
 
     // Show loading state
     if (loading && orders.length === 0) {
@@ -108,12 +107,8 @@ export default function Orders() {
                                 </div>
                                 <div className="orders-page__tracking-states">
                                     <div className="orders-page__tracking-state">
-                                        <span className="orders-page__tracking-label">Courier</span>
-                                        <strong>{formatCourierStatus(order.courierStatus)}</strong>
-                                    </div>
-                                    <div className="orders-page__tracking-state">
-                                        <span className="orders-page__tracking-label">Delivery</span>
-                                        <strong>{formatStatus(order.deliveryStatus || 'pending')}</strong>
+                                        <span className="orders-page__tracking-label">Logistics</span>
+                                        <strong>{logisticsStatus(order)}</strong>
                                     </div>
                                 </div>
                             </section>

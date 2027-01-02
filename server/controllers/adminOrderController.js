@@ -17,7 +17,7 @@ const updateOrderStatus = async (req, res) => {
 const sendOrderToCourier = async (req, res) => {
     const { id } = req.params;
     const order = await adminOrderService.sendOrderToCourierLogic(id);
-    return res.status(200).json({ success: true, message: "Order sent to courier", data: order });
+    return res.status(200).json({ success: true, message: "Order sent to Logistics", data: order });
 };
 
 // ADMIN: Return one page of orders with list metadata.

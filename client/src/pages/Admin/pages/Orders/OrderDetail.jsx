@@ -10,6 +10,7 @@ import Skeleton from '../../../../components/ui/Skeleton/Skeleton.jsx';
 import OrderStatusOverview from './OrderStatusOverview';
 import OrderTotals from './OrderTotals';
 import OrderStatusUpdateForm from './OrderStatusUpdateForm';
+import QRCode from '../../../../components/ui/QRCode.jsx';
 
 import {
   FiArrowLeft,
@@ -99,10 +100,16 @@ export default function AdminOrderDetail() {
     }
   };
 
-  const courierStatus = order?.courierStatus || 'none';
+  const logisticsStatus = order?.shipmentStatus || (order?.shipmentSendStatus === 'failed' ? 'send_failed' : 'not_sent');
+  const hasLogisticsShipment = Boolean(order?.shipmentStatus || order?.shipmentSendStatus === 'sent');
 
   const formatStatus = (status) => status?.replace(/_/g, ' ') || 'unknown';
   const formatDate = (date) => new Date(date).toLocaleString();
+  const printPickupLabel = () => {
+    document.body.classList.add('printing-pickup-label');
+    window.print();
+    window.setTimeout(() => document.body.classList.remove('printing-pickup-label'), 0);
+  };
 
   // Show loading skeleton
   if (!order) {
@@ -162,15 +169,29 @@ export default function AdminOrderDetail() {
             <h2>Fulfillment</h2>
           </div>
           <div className="admin-order-detail-page__card-body">
-            <p>Courier: {formatStatus(courierStatus)}</p>
-            <p>Delivery: {formatStatus(order.deliveryStatus || 'pending')}</p>
-            {order.courierId && <p>Courier ID: {order.courierId}</p>}
+            <p>Logistics shipment: {formatStatus(logisticsStatus)}</p>
+            {order.shipmentSendStatus === 'failed' && <p role="alert">Shipment send failed. Retry from the orders list.</p>}
+            {order.pickupCode && <p>Pickup code: {order.pickupCode}</p>}
+            {order.courierId && <p>Logistics shipment ID: {order.courierId}</p>}
             {order.deliveryBoyName && <p>Delivery person: {order.deliveryBoyName}</p>}
             {order.deliveryBoyPhone && (
               <p>Delivery phone: <a href={`tel:${order.deliveryBoyPhone}`}>{order.deliveryBoyPhone}</a></p>
             )}
           </div>
         </section>
+
+        {order.pickupCode && (
+          <section className="admin-order-detail-page__card admin-order-detail-page__card--full-width pickup-label">
+            <div className="admin-order-detail-page__card-header"><h2>Pickup label</h2></div>
+            <div className="admin-order-detail-page__card-body pickup-label__content">
+              <QRCode value={order.pickupCode} label="Pickup QR code" />
+              <strong>{order.pickupCode}</strong>
+              <button type="button" className="admin-order-detail-page__invoice-btn" onClick={printPickupLabel}>
+                Print pickup label
+              </button>
+            </div>
+          </section>
+        )}
 
         {order.statusHistory?.length > 0 && (
           <section className="admin-order-detail-page__card admin-order-detail-page__card--full-width">
@@ -215,6 +236,8 @@ export default function AdminOrderDetail() {
             </div>
             <div className="admin-order-detail-page__card-body">
               <p>{order.shippingAddress?.address}</p>
+              <p>{order.shippingAddress?.name}</p>
+              {order.shippingAddress?.phone && <p>{order.shippingAddress.phone}</p>}
               <p>{order.shippingAddress?.city}, {order.shippingAddress?.postalCode}</p>
               <p>{order.shippingAddress?.country}</p>
             </div>
@@ -262,7 +285,7 @@ export default function AdminOrderDetail() {
           submitting={submitting}
           paymentMethod={order.paymentMethod}
           orderStatus={order.orderStatus}
-          courierStatus={courierStatus}
+          hasLogisticsShipment={hasLogisticsShipment}
           onChange={handleChange}
           onSubmit={handleSubmit}
         />

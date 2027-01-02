@@ -9,7 +9,7 @@ const getAllowedOrigins = () => {
     const configuredOrigins = process.env.FRONTEND_URL;
 
     if (!configuredOrigins) {
-        return ["http://localhost:5173"];
+        return ["http://localhost:5173","http://localhost:5174"];
     }
 
     return configuredOrigins
@@ -27,7 +27,7 @@ export const setupMiddlewares = (app) => {
 
     // Parse webhook bodies as raw bytes before the global JSON parser.
     app.use(
-        ["/webhooks/courier", "/webhooks/delivery"],
+        "/webhooks/courier",
         express.raw({
             type: "application/json",
             verify: (req, res, buf) => {
@@ -59,7 +59,7 @@ export const setupMiddlewares = (app) => {
         },
         credentials: true,
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allowedHeaders: ["Content-Type", "Authorization"],
+        allowedHeaders: ["Content-Type", "Authorization", "x-signature", "x-api-key"],
     }));
     app.use(morgan("combined"));
     app.use(globalLimiter);

@@ -9,6 +9,7 @@ import { deleteCachePattern } from "../utils/cache.js";
 import mongoose from "mongoose";
 import { cancelCourier } from "./courierService.js";
 import { getShippingFee } from "../config/shipping.js";
+import { addOrderStatusLog, attachOrderStatusLogs } from "./orderStatusLogService.js";
 
 /*
  * ORDER SERVICE
@@ -56,7 +57,7 @@ const restoreStock = async (items) => {
    Order and OrderDetail are stored separately, but the API returns
    them as ONE flat object, so the frontend never sees the split.
    ===================================================== */
-export const serializeOrder = (order) => {
+export const serializeOrder = (order, { includePickupCode = false } = {}) => {
     const data = order.toObject ? order.toObject() : order;
     if (!data.detail || typeof data.detail !== "object") return data;
 
@@ -64,11 +65,13 @@ export const serializeOrder = (order) => {
     const { order: _o, _id: _id, createdAt: _c, updatedAt: _u, ...detail } = data.detail;
 
     // Timeline sorted oldest to newest
-    const statusHistory = [...(detail.statusHistory || [])].sort(
+    const statusHistory = [...(data.statusHistory || detail.statusHistory || [])].sort(
         (a, b) => new Date(a.at) - new Date(b.at)
     );
 
-    return { ...data, ...detail, statusHistory };
+    const serialized = { ...data, ...detail, statusHistory };
+    if (!includePickupCode) delete serialized.pickupCode;
+    return serialized;
 };
 
 
@@ -145,8 +148,8 @@ export const createOrderLogic = async (userId, items, shippingAddress, paymentMe
             order: orderId,
             items: orderItems,
             shippingAddress,
-            statusHistory: [{ status: "placed", at: order.createdAt }],
         });
+        await addOrderStatusLog(orderId, "placed", "customer", { at: order.createdAt });
     } catch (error) {
         // Undo: give the stock back and remove anything half-created
         try {
@@ -182,7 +185,7 @@ export const createOrderLogic = async (userId, items, shippingAddress, paymentMe
         console.error("Clearing cart failed:", err);
     }
 
-    return serializeOrder(order);
+    return serializeOrder(await attachOrderStatusLogs(order));
 };
 
 
@@ -194,7 +197,8 @@ export const getMyOrdersLogic = async (userId) => {
         .populate(ORDER_POPULATE)
         .sort({ createdAt: -1 });
 
-    return orders.map(serializeOrder);
+    const ordersWithLogs = await attachOrderStatusLogs(orders);
+    return ordersWithLogs.map(serializeOrder);
 };
 
 
@@ -214,17 +218,17 @@ export const getOrderByIdLogic = async (orderId, userId) => {
         throw httpError(403, "Not authorized to view this order");
     }
 
-    return serializeOrder(order);
+    return serializeOrder(await attachOrderStatusLogs(order));
 };
 
 
 /* =====================================================
    CANCEL ORDER (by the customer)
-   Steps: 1 checks, 2 courier, 3 claim, 4 save, 5 restock, 6 refund, 7 email
+   Steps: Checks -> Claim cancellation -> Cancel Logistics shipment -> Complete cancellation -> Restore stock -> Refund if needed -> Send email
    ===================================================== */
 export const cancelOrderLogic = async (orderId, userId, reason) => {
     // 1. Checks
-    const cancelReason = reason ? reason.trim() : "";
+    const cancelReason = reason?.trim();
     if (!cancelReason) throw httpError(400, "Cancel Reason is Required");
 
     const order = await Order.findById(orderId).populate("detail");
@@ -233,58 +237,128 @@ export const cancelOrderLogic = async (orderId, userId, reason) => {
     if (order.user.toString() !== userId) {
         throw httpError(403, "Not authorized to cancel this order");
     }
-    if (order.orderStatus === "cancelled") throw httpError(400, "Order is already cancelled");
-    if (order.orderStatus === "delivered") throw httpError(400, "Cannot cancel delivered order");
 
-    // A parcel that is already with delivery cannot be recalled
-    if (order.detail.courierStatus === "handed_over") {
-        throw httpError(400, "Cannot cancel order after it has been handed to the courier");
+    if (order.orderStatus === "cancelled") {
+        throw httpError(400, "Order is already cancelled");
     }
 
-    // 2. Tell the courier first. If this fails, nothing has changed yet.
-    if (order.detail.courierStatus !== "none") {
-        await cancelCourier(order._id);
+    if (order.orderStatus === "delivered") {
+        throw httpError(400, "Cannot cancel delivered order");
     }
 
-    // 3. Claim the cancel. Only one request can win, so a double click
-    //    cannot restore stock twice or start two refunds.
+    if (!order.detail) {
+        throw httpError(404, "Order details not found");
+    }
+
+    const shipmentStatus = order.detail.shipmentStatus;
+
+    // A parcel already collected cannot be cancelled.
+    if (
+        [
+            "picked_up",
+            "at_warehouse",
+            "packed",
+            "delivery_assigned",
+            "out_for_delivery",
+            "failed",
+            "delivered",
+        ].includes(shipmentStatus)
+    ) {
+        throw httpError(400, "Cannot cancel order after the pickup person has collected it");
+    }
+
+    // 2. Claim cancellation (only one request can win).
     const claimed = await Order.findOneAndUpdate(
-        { _id: orderId, orderStatus: { $nin: ["cancelled", "delivered"] } },
-        { $set: { orderStatus: "cancelled" } }
+        {
+            _id: orderId,
+            user: userId,
+            orderStatus: { $nin: ["cancelled", "delivered"] },
+        },
+        { $set: { orderStatus: "cancellation_pending" } },
+        { new: true }
     );
-    if (!claimed) throw httpError(400, "Order can no longer be cancelled");
-    order.orderStatus = "cancelled";
 
-    // 4. Save the reason and the timeline entry
-    order.detail.cancelReason = cancelReason;
-    order.detail.statusHistory.push({ status: "cancelled", at: new Date() });
-    await order.detail.save();
+    if (!claimed) {
+        throw httpError(400, "Order cancellation is already in progress or unavailable");
+    }
 
-    // 5. Put the stock back
+    // 3. Cancel the Logistics shipment first.
+    try {
+        if (
+            shipmentStatus ||
+            order.detail.shipmentSendStatus !== "pending"
+        ) {
+            await cancelCourier(order._id);
+        }
+    } catch (error) {
+        // Restore original order status if Logistics cancellation fails.
+        await Order.updateOne(
+            { _id: orderId, orderStatus: "cancellation_pending" },
+            { $set: { orderStatus: order.orderStatus } }
+        );
+
+        throw error;
+    }
+
+    // 4. Complete cancellation.
+    const cancelled = await Order.findOneAndUpdate(
+        { _id: orderId, orderStatus: "cancellation_pending" },
+        { $set: { orderStatus: "cancelled" } },
+        { new: true }
+    );
+
+    if (!cancelled) {
+        throw httpError(409, "Could not complete order cancellation");
+    }
+
+    // 5. Save reason and timeline.
+    const detailUpdate = { cancelReason };
+
+    if (
+        shipmentStatus ||
+        order.detail.shipmentSendStatus !== "pending"
+    ) {
+        detailUpdate.shipmentStatus = "cancelled";
+    }
+
+    await OrderDetail.updateOne(
+        { order: orderId },
+        { $set: detailUpdate }
+    );
+
+    await addOrderStatusLog(order._id, "cancelled", "customer");
+
+    // 6. Restore stock.
     await restoreStock(order.detail.items);
 
-    // Build the response now
-    await order.populate(ORDER_POPULATE);
-    const response = serializeOrder(order);
+    await cancelled.populate(ORDER_POPULATE);
+    const response = serializeOrder(
+        await attachOrderStatusLogs(cancelled)
+    );
 
-    // 6. Refund online paid orders in the background.
-    //    A refund failure must not undo the cancellation.
-    const needsRefund = order.paymentMethod === "Online" && order.paymentStatus === "paid";
+    // 7. Refund online paid orders in the background.
+    const needsRefund =
+        order.paymentMethod === "Online" &&
+        order.paymentStatus === "paid";
+
     if (needsRefund) {
-        paymentService.processRefundService(order).catch((err) =>
+        paymentService.processRefundService(cancelled).catch((err) =>
             console.error(`Refund failed for order ${order._id}:`, err)
         );
     }
 
-    // 7. Cancellation email (not critical)
+    // 8. Cancellation email.
     const user = await User.findById(userId);
-    if (user && user.email) {
+
+    if (user?.email) {
         sendEmail(
             user.email,
             "Order Cancelled - E-Store",
             `Hi ${user.name},\n\nYour order (ID: ${order._id}) has been cancelled.\nReason: ${cancelReason}${needsRefund ? "\n\nYour refund has been initiated and will reflect in 5-7 business days." : ""}\n\nIf you have questions, contact support.\n\n- E-Store Team`
-        ).catch((err) => console.error("Order cancellation email failed:", err));
+        ).catch((err) =>
+            console.error("Order cancellation email failed:", err)
+        );
     }
 
     return response;
-}; 
+};

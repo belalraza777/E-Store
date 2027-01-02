@@ -26,7 +26,6 @@ const userSchema = new mongoose.Schema(
         },
         phone: {
             type: String,
-            unique: true,
             trim: true,
             match: [/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number"],
         },
@@ -76,5 +75,7 @@ const userSchema = new mongoose.Schema(
     },
     { timestamps: true }
 );
+
+userSchema.index({ phone: 1 }, { unique: true, sparse: true });
 
 export default mongoose.model("User", userSchema);

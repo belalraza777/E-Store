@@ -99,7 +99,7 @@ export const sendOrderToCourier = async (orderId) => {
     } catch (error) {
         return {
             success: false,
-            message: error.response?.data?.message || 'Failed to send order to courier'
+            message: error.response?.data?.message || 'Failed to send order to Logistics'
         };
     }
 };

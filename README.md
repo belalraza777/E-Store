@@ -2,9 +2,9 @@
 
 A modern, full-featured e-commerce platform built with **React 19**, **Express 5**, **MongoDB**, and **Redis** — complete with an **AI shopping assistant**, **Razorpay payments**, **Google OAuth**, and a full **admin dashboard**.
 
-The repository contains the E-Store Vite frontend and Express API, plus separate
-Express/MongoDB Courier and Delivery services. Each application has its own
-dependencies and setup.
+The repository contains the E-Store Vite frontend and Express API. Logistics is
+a separate project integrated by E-Store through its client API and signed
+shipment webhooks; it has independent configuration and deployment.
 
 ---
 
@@ -42,13 +42,15 @@ dependencies and setup.
 - Track order status (Placed → Shipped → Delivered)
 - Cancel orders with reason
 - Automatic Razorpay refund on cancellation of paid online orders
-- Send eligible COD or paid orders to Courier and track each fulfillment step
+- Send eligible COD or paid orders to Logistics and track each shipment step
 - Confirm COD payment only after the delivery boy reports cash collection
 
 ### 🚚 Fulfillment
-- Courier staff pack parcels and hand them to an on-duty delivery boy in the same city
-- Delivery boys update progress to out for delivery, delivered, or failed; Courier staff can reassign a failed delivery to another on-duty person in the same city
-- Signed webhooks keep E-Store, Courier, and Delivery status history in sync
+- Logistics manages pickup, warehouse processing, packing, and delivery assignment
+- Logistics staff see pickup and delivery codes and assignment details on
+  shipment cards, and can print or reprint labels at the appropriate stages.
+- Logistics delivery staff update progress to out for delivery, delivered, or failed
+- Signed Logistics webhooks keep E-Store shipment status and history in sync
 - Customers receive email updates for out-for-delivery, failed-delivery, and delivered milestones
 - See the [fulfillment flow and rules](./docs/fulfillment-flow.md)
 
@@ -102,7 +104,7 @@ The response contains:
 | **Email** | Nodemailer (Gmail) |
 | **Validation** | Joi (server), Zod (AI agent schemas) |
 | **UI** | React Icons, React Markdown, Sonner (toasts), jsPDF (invoices) |
-| **Fulfillment** | Separate Express/MongoDB Courier and Delivery services |
+| **Fulfillment** | Separate Logistics project integrated through an API key and signed webhooks |
 
 ---
 
@@ -161,10 +163,9 @@ E-STORE/
 │   ├── utils/                  # Async wrapper, Redis cache helpers
 │   └── package.json
 │
-├── Courier-system/             # Courier API and staff panel
-├── Delivery-system/            # Delivery API, admin panel, and delivery-person page
+├── Logistics/                  # Separate Logistics project (integrated, configured independently)
 ├── docs/                       # Feature and implementation notes
-│   └── fulfillment-flow.md     # Three-system order and delivery rules
+│   └── fulfillment-flow.md     # E-Store and Logistics integration rules
 └── README.md
 ```
 
@@ -245,10 +246,16 @@ FRONTEND_URL=http://localhost:5173
 # Flat shipping fee in INR (keep client/.env VITE_SHIPPING_FEE in sync)
 SHIPPING_FEE=30
 
-# E-Store to Courier
-COURIER_URL=http://localhost:3001
-COURIER_API_KEY=your_shared_courier_api_key
-WEBHOOK_SECRET=your_shared_webhook_secret
+# E-Store to the separate Logistics project
+LOGISTICS_URL=https://your-logistics-api
+LOGISTICS_CLIENT_KEY=your_logistics_client_api_key
+LOGISTICS_WEBHOOK_SECRET=your_logistics_webhook_secret
+LOGISTICS_SENDER_NAME=Your Store
+LOGISTICS_SENDER_PHONE=your_store_phone
+LOGISTICS_SENDER_ADDRESS=your_store_address
+LOGISTICS_SENDER_CITY=your_store_city
+LOGISTICS_SENDER_POSTAL_CODE=your_store_postal_code
+LOGISTICS_SENDER_COUNTRY=India
 ```
 
 Generate each token secret with:
@@ -293,40 +300,24 @@ npm run dev
 
 Visit [http://localhost:5173](http://localhost:5173)
 
-### 5. Run the fulfillment services (optional)
+### 5. Connect the separate Logistics project (optional)
 
-Courier and Delivery each need their own MongoDB connection and `.env` file.
-Courier listens on port `3001` by default; Delivery listens on `3002`.
-Delivery's example environment is in
-[`Delivery-system/.env.example`](./Delivery-system/.env.example).
+Set E-Store's `LOGISTICS_URL` and `LOGISTICS_CLIENT_KEY` to the Logistics API
+base URL and the API key assigned to the E-Store client. Configure the sender
+address using the `LOGISTICS_SENDER_*` variables above. The Logistics client
+record must send shipment webhooks to
+`https://<estore-host>/webhooks/courier`; its webhook secret must match
+E-Store's `LOGISTICS_WEBHOOK_SECRET`. The webhook URL keeps its existing path
+for compatibility, but the sender is the separate Logistics project.
 
-From the repository root, run each service in its own terminal:
-
-```bash
-cd Courier-system
-npm install
-npm start
-```
-
-```bash
-cd Delivery-system
-npm install
-npm start
-```
-
-Configure the API keys to match across each service connection: E-Store's
-`COURIER_API_KEY` must match Courier's `ESTORE_API_KEY`, and Courier's
-`DELIVERY_API_KEY` must match Delivery's `COURIER_API_KEY`. Use the same
-`WEBHOOK_SECRET` in E-Store, Courier, and Delivery. Set Courier's
-`DELIVERY_URL` to `http://localhost:3002` and its `ESTORE_WEBHOOK_URL` to
-`http://localhost:3000/webhooks/courier`. Delivery sends updates to E-Store
-through its `ESTORE_WEBHOOK_URL` and to Courier through
-`COURIER_WEBHOOK_URL=http://localhost:3001/webhooks/delivery`.
-The Courier staff and Delivery admin credentials are configured with
-`STAFF_LOGIN_ID`/`STAFF_PASSWORD` and `ADMIN_LOGIN_ID`/`ADMIN_PASSWORD`.
+E-Store creates shipments with `POST /shipments` and cancels them with
+`POST /shipments/:reference/cancel`. Shipment status is synchronized from
+Logistics webhooks; E-Store retains its own order and payment statuses.
 
 For the complete status, cancellation, and COD rules, see
 [docs/fulfillment-flow.md](./docs/fulfillment-flow.md).
+For standalone Logistics setup and operations, see
+[Logistics/README.md](./Logistics/README.md).
 
 ## 🐳 Running with Docker
 
@@ -517,6 +508,7 @@ Paginated product responses include `data` and a `pagination` object:
 | GET | `/api/v1/orders/my` | Get my orders |
 | GET | `/api/v1/orders/:id` | Get order details |
 | PUT | `/api/v1/orders/:id/cancel` | Cancel order |
+| POST | `/api/v1/orders/:id/send-to-courier` | Create the order's Logistics shipment (admin) |
 | GET | `/api/v1/orders` | Get all orders (admin) |
 | GET | `/api/v1/orders/filter` | Filter orders (admin) |
 | PUT | `/api/v1/orders/:id/status` | Update status (admin) |
@@ -524,8 +516,7 @@ Paginated product responses include `data` and a `pagination` object:
 ### Fulfillment Webhooks
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/webhooks/courier` | Receive signed Courier status updates |
-| POST | `/webhooks/delivery` | Receive signed Delivery status updates |
+| POST | `/webhooks/courier` | Receive signed shipment status updates from Logistics |
 
 ### 💳 Payments
 | Method | Endpoint | Description |
@@ -589,7 +580,7 @@ lists and reviews do not use infinite scrolling.
 - Refresh token reuse is rejected, and changing the password revokes all sessions
 - **bcrypt** password hashing (salt rounds: 10)
 - **HMAC SHA256** payment signature verification
-- **HMAC SHA256** signatures and raw-body verification for Courier and Delivery webhooks
+- **HMAC SHA256** signatures and raw-body verification for Logistics shipment webhooks
 - **Rate limiting** on all routes:
   - Global: 400 req / 10 min
   - Auth: 5 req / 15 min

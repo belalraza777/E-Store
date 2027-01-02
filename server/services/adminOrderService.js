@@ -4,7 +4,9 @@ import User from "../models/userModel.js";
 import mongoose from "mongoose";
 import { serializeOrder } from "./orderService.js";
 import { sendToCourier } from "./courierService.js";
+import { addOrderStatusLog, attachOrderStatusLogs } from "./orderStatusLogService.js";
 
+// Constants for order filtering and pagination
 const ITEM_POPULATE = {
     path: "detail",
     populate: { path: "items.product", select: "title slug price discount" },
@@ -15,6 +17,8 @@ const MAX_PAGE_SIZE = 100;
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+
+// ADMIN: Get order by ID with details and status logs
 export const getOrderByIdAdminLogic = async (orderId) => {
     if (!mongoose.Types.ObjectId.isValid(orderId)) {
         const error = new Error("Invalid order ID");
@@ -30,7 +34,7 @@ export const getOrderByIdAdminLogic = async (orderId) => {
         error.statusCode = 404;
         throw error;
     }
-    return serializeOrder(order);
+    return serializeOrder(await attachOrderStatusLogs(order), { includePickupCode: true });
 };
 
 // ADMIN: Update order status/payment status
@@ -48,21 +52,16 @@ export const updateOrderStatusLogic = async (orderId, orderStatus, paymentStatus
         error.statusCode = 400;
         throw error;
     }
-    if (["shipped", "delivered"].includes(nextOrderStatus) && order.detail.courierStatus !== "none") {
-        const error = new Error("Courier orders cannot be marked shipped or delivered manually");
+    if (
+        ["shipped", "delivered"].includes(nextOrderStatus) &&
+        order.detail.shipmentStatus
+    ) {
+        const error = new Error("Orders sent to Logistics cannot be marked shipped or delivered manually");
         error.statusCode = 400;
         throw error;
     }
-    if (order.orderStatus !== nextOrderStatus) {
-        order.detail.statusHistory.push({ status: nextOrderStatus, at: new Date() });
-    }
+    const orderStatusChanged = order.orderStatus !== nextOrderStatus;
     order.orderStatus = nextOrderStatus;
-    if (order.orderStatus === "shipped") {
-        order.detail.deliveryStatus = "out_for_delivery";
-    }
-    if (order.orderStatus === "delivered") {
-        order.detail.deliveryStatus = "delivered";
-    }
     if (paymentStatus && paymentStatus.trim() !== order.paymentStatus) {
         // An online payment can only be changed by the verified Razorpay flow
         // (or its signed webhook). Otherwise an admin edit could make an
@@ -77,15 +76,17 @@ export const updateOrderStatusLogic = async (orderId, orderStatus, paymentStatus
     }
 
     await Promise.all([order.save(), order.detail.save()]);
+    if (orderStatusChanged) await addOrderStatusLog(order._id, nextOrderStatus, "admin");
     await order.populate(ITEM_POPULATE);
     await order.populate("user", "name email");
 
-    return serializeOrder(order);
+    return serializeOrder(await attachOrderStatusLogs(order), { includePickupCode: true });
 };
 
-// ADMIN: Send order to courier
+// ADMIN: Send order to Logistics
 export const sendOrderToCourierLogic = async (orderId) => {
     const order = await Order.findById(orderId);
+
     if (!order) {
         const error = new Error("Order not found");
         error.statusCode = 404;
@@ -96,35 +97,46 @@ export const sendOrderToCourierLogic = async (orderId) => {
         order.orderStatus !== "placed" ||
         (order.paymentMethod !== "COD" && order.paymentStatus !== "paid")
     ) {
-        const error = new Error("Order is not ready to send to courier");
+        const error = new Error("Order is not ready to send to Logistics");
         error.statusCode = 400;
         throw error;
     }
 
-    const detail = await OrderDetail.findOneAndUpdate(
-        { order: orderId, courierStatus: { $in: ["none", "failed"] } },
-        {
-            $set: { courierStatus: "received" },
-            $push: { statusHistory: { status: "sent_to_courier", at: new Date() } },
-        }
-    );
+    const detailExists = await OrderDetail.exists({ order: orderId });
 
-    if (!detail) {
-        const error = new Error("Already sent");
-        error.statusCode = 409;
+    if (!detailExists) {
+        const error = new Error("Order details not found");
+        error.statusCode = 404;
         throw error;
     }
 
     try {
-        await sendToCourier(orderId);
-    } catch (error) {
-        await OrderDetail.findOneAndUpdate(
-            { order: orderId, courierStatus: "received" },
+        const shipment = await sendToCourier(orderId);
+
+        // Save shipment details without overwriting a newer webhook status.
+        await OrderDetail.updateOne(
+            { order: orderId },
             {
-                $set: { courierStatus: "failed" },
-                $pull: { statusHistory: { status: "sent_to_courier" } },
+                $set: {
+                    pickupCode: shipment.pickupCode,
+                    courierId: shipment.shipmentId,
+                    shipmentSendStatus: "sent",
+                },
             }
         );
+
+        // Set initial status only if the webhook hasn't already set it.
+        await OrderDetail.updateOne(
+            { order: orderId, shipmentStatus: null },
+            { $set: { shipmentStatus: shipment.status } }
+        );
+    } catch (error) {
+        // Do not mark as failed if the webhook already confirmed the shipment.
+        await OrderDetail.updateOne(
+            { order: orderId, shipmentStatus: null },
+            { $set: { shipmentSendStatus: "failed" } }
+        );
+
         error.statusCode = error.statusCode || 500;
         throw error;
     }
@@ -133,7 +145,10 @@ export const sendOrderToCourierLogic = async (orderId) => {
         .populate(ITEM_POPULATE)
         .populate("user", "name email");
 
-    return serializeOrder(updated);
+    return serializeOrder(
+        await attachOrderStatusLogs(updated),
+        { includePickupCode: true }
+    );
 };
 
 /// ADMIN: Search and filter orders, one page at a time
@@ -258,7 +273,9 @@ export const filterOrdersLogic = async ({
 
     // 4. Response (same shape as before)
     return {
-        data: orders.map(serializeOrder),
+        data: (await attachOrderStatusLogs(orders)).map((order) =>
+            serializeOrder(order, { includePickupCode: true })
+        ),
         pagination: {
             page,
             limit,

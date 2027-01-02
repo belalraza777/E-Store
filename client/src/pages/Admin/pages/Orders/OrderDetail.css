@@ -1,5 +1,34 @@
 /* OrderDetail.css - Admin order detail page styles (BEM + CSS variables) */
 
+.pickup-label__content {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
+.pickup-label__content svg {
+  width: 240px;
+  height: 240px;
+}
+
+@media print {
+  body.printing-pickup-label * {
+    visibility: hidden !important;
+  }
+
+  body.printing-pickup-label .pickup-label,
+  body.printing-pickup-label .pickup-label * {
+    visibility: visible !important;
+  }
+
+  body.printing-pickup-label .pickup-label {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    box-shadow: none;
+  }
+}
+
 .admin-order-detail-page {
   max-width: 1400px;
   margin: 0 auto;

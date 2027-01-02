@@ -280,10 +280,12 @@ const createOrderSchema = Joi.object({
         .required(),
 
     shippingAddress: Joi.object({
-        address: Joi.string().required(),
-        city: Joi.string().required(),
-        postalCode: Joi.string().required(),
-        country: Joi.string().required(),
+        name: Joi.string().trim().max(100).optional(),
+        phone: Joi.string().trim().max(20).optional(),
+        address: Joi.string().trim().max(500).required(),
+        city: Joi.string().trim().max(100).required(),
+        postalCode: Joi.string().trim().max(30).required(),
+        country: Joi.string().trim().max(100).required(),
     }).required(),
 
     paymentMethod: Joi.string().valid("Online", "COD").required(),

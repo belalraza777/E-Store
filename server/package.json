@@ -4,7 +4,9 @@
   "main": "server.js",
   "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "migrate:order-status-logs": "node scripts/migrateOrderStatusLogs.js",
+    "migrate:phone-index": "node scripts/migratePhoneIndex.js"
   },
   "author": "",
   "license": "ISC",
