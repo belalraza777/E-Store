@@ -47,6 +47,8 @@ shipment webhooks; it has independent configuration and deployment.
 
 ### 🚚 Fulfillment
 - Logistics manages pickup, warehouse processing, packing, and delivery assignment
+- Logistics staff see pickup and delivery codes and assignment details on
+  shipment cards, and can print or reprint labels at the appropriate stages.
 - Logistics delivery staff update progress to out for delivery, delivered, or failed
 - Signed Logistics webhooks keep E-Store shipment status and history in sync
 - Customers receive email updates for out-for-delivery, failed-delivery, and delivered milestones
@@ -314,6 +316,8 @@ Logistics webhooks; E-Store retains its own order and payment statuses.
 
 For the complete status, cancellation, and COD rules, see
 [docs/fulfillment-flow.md](./docs/fulfillment-flow.md).
+For standalone Logistics setup and operations, see
+[Logistics/README.md](./Logistics/README.md).
 
 ## 🐳 Running with Docker
 

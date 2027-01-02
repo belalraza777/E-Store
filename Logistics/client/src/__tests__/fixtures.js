@@ -11,6 +11,7 @@ export const shipment = (overrides) => ({
   codAmount: 500,
   currency: "INR",
   pickupCode: "PK-9F3A21C7",
+  deliveryCode: "DL-A1B2C3D4",
   status: "created",
   codCollected: false,
   statusHistory: [{ status: "created", at: "2026-12-29T10:00:00.000Z" }],

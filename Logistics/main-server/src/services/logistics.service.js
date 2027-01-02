@@ -314,6 +314,7 @@ export const listShipments = async (query = {}) => {
     }
 
     return Shipment.find(filter)
+        .select("+deliveryCode")
         .sort({ createdAt: -1 })
         .lean();
 };
@@ -390,7 +391,7 @@ export const packShipment = async (shipmentId) => {
 
     if (!shipment) throw httpError(404, "Shipment not found");
 
-    if (shipment.status === "packed") {
+    if (["packed", "delivery_assigned", "failed"].includes(shipment.status)) {
         return {
             ...publicShipment(shipment),
             deliveryCode: shipment.deliveryCode,

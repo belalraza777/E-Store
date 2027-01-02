@@ -66,8 +66,11 @@ export default function ShipmentCard({ shipment, onChanged, onError, onShowLabel
             <p className="muted">
                 Pickup code: {shipment.pickupCode}
                 {shipment.pickupBoyName && <> · Pickup boy: {shipment.pickupBoyName}</>}
+            </p>
+            <p className="muted">
+                Delivery code: {shipment.deliveryCode}
                 {shipment.deliveryBoyName && (
-                    <> · Delivery boy: {shipment.deliveryBoyName} {shipment.deliveryBoyPhone || ""}</>
+                    <> · Delivery boy: {shipment.deliveryBoyName}{shipment.deliveryBoyPhone ? ` · ${shipment.deliveryBoyPhone}` : ""}</>
                 )}
             </p>
             {shipment.failReason && <p className="notice notice--error">Delivery failed: {shipment.failReason}</p>}

@@ -5,8 +5,9 @@
 PROJECT OVERVIEW
 ----------------
 A full-stack e-commerce application built with Node.js, Express, MongoDB, and React.
-The repository also contains standalone Courier and Delivery Express/MongoDB services
-for parcel packing, handover, delivery tracking, and COD collection.
+The repository also contains a separate Logistics project and independent
+Pickup and Delivery services for parcel collection, warehouse processing,
+delivery tracking, and COD collection.
 
 ================================================================================
                             IMPLEMENTED FEATURES
@@ -82,8 +83,8 @@ for parcel packing, handover, delivery tracking, and COD collection.
    ✓ Cancel orders with reason (authenticated users)
    ✓ Admin order listing
    ✓ Admin order filtering (by status/postalCode)
-   ✓ Send eligible orders to Courier once
-   ✓ Track Courier and Delivery statuses with timestamps
+   ✓ Send eligible orders to Logistics once
+   ✓ Track Logistics shipment statuses with timestamps
    ✓ Refund eligible paid online orders when cancelled
 
    User Endpoints:
@@ -95,32 +96,35 @@ for parcel packing, handover, delivery tracking, and COD collection.
    Admin Endpoints:
    - GET    /api/v1/orders              - List all orders (admin)
    - GET    /api/v1/orders/filter       - Filter orders by status/postalCode (admin)
-   - POST   /api/v1/orders/:id/send-to-courier - Send eligible order (admin)
+   - POST   /api/v1/orders/:id/send-to-courier - Create the Logistics shipment (admin)
    - PUT    /api/v1/orders/:id/status   - Update allowed order fields (admin)
 
    Fulfillment Rules:
-   - E-Store sends parcels only to Courier; Courier coordinates handover to Delivery.
-   - COD orders and paid online orders can be sent. Unpaid online orders cannot.
-   - Courier reports "packed" and "handed_over"; Delivery reports
-     "retry_assigned", "out_for_delivery", "delivered", and "failed".
-   - After a delivery failure, Courier staff can reassign the parcel to an available
-     on-duty delivery boy in the same city and retry delivery.
-   - A failed delivery keeps the order "shipped". Return-to-sender is not included
-     in the retry workflow.
-   - Customers receive email updates for "out_for_delivery", "failed", and "delivered";
-     packing, handover, and retry assignment remain in order history without email.
-   - COD is marked paid only when Delivery confirms cash collection.
-   - Orders can be cancelled before handover. If Courier received the parcel,
-     Courier must confirm cancellation first. Handed-over orders cannot be cancelled.
-   - A failed Courier cancellation stops the E-Store cancellation; retry it later.
+   - E-Store sends eligible COD or paid online orders directly to the separate
+     Logistics client API. Unpaid online orders cannot be sent.
+   - Logistics owns the shipment lifecycle: created, pickup_assigned, picked_up,
+     at_warehouse, packed, delivery_assigned, out_for_delivery, failed,
+     delivered, and cancelled.
+   - Logistics staff assign pickup in the sender city, receive the parcel at
+     the warehouse, pack it, and assign a delivery boy in the receiver city.
+   - A failed delivery can be reassigned to an available delivery boy and retried.
+   - The Logistics staff shipment dashboard shows both pickup and delivery codes,
+     recipient details, and assigned people. Staff print the labels; pickup and
+     delivery boy screens do not expose the codes and require scanning or typing
+     the code from the parcel label for status updates.
+   - COD is marked paid only when Logistics confirms cash collection on delivery.
+   - E-Store cancellation asks Logistics to cancel first when shipment creation
+     was attempted. Logistics only allows cancellation before pickup; if it
+     rejects cancellation, E-Store does not complete the order cancellation.
 
-   Signed Webhooks:
-   - POST /webhooks/courier  - Courier status updates
-   - POST /webhooks/delivery - Delivery status updates
-   - Webhooks use HMAC-SHA256 with the shared WEBHOOK_SECRET and x-signature header.
-   - Invalid signatures are rejected. Repeated and out-of-order status updates are ignored.
+   Signed Webhook:
+   - POST /webhooks/courier - signed shipment status updates from Logistics
+   - The Logistics client webhook secret must match E-Store's
+     LOGISTICS_WEBHOOK_SECRET; requests use HMAC-SHA256 in x-signature.
+   - Invalid signatures and repeated or out-of-order status updates are rejected
+     or ignored without changing shipment state.
 
-   See docs/fulfillment-flow.md for the complete three-system flow.
+   See docs/fulfillment-flow.md for the E-Store/Logistics integration flow.
 
 
 5. REVIEWS & RATINGS
@@ -210,9 +214,9 @@ for parcel packing, handover, delivery tracking, and COD collection.
   - razorpay and refund details
   - cancelReason (String)
   - statusHistory (status and timestamp)
-  - courierId (String)
-  - courierStatus (none | received | packed | handed_over | failed)
-  - deliveryStatus (pending | out_for_delivery | delivered | failed)
+  - shipmentStatus (Logistics shipment lifecycle value)
+  - pickupCode and shipmentSendStatus
+  - courierId (Logistics shipment ID)
   - deliveryBoyName and deliveryBoyPhone (String)
 
 6. REVIEW MODEL
@@ -241,7 +245,7 @@ for parcel packing, handover, delivery tracking, and COD collection.
 ✓ Verify Authentication Middleware
 ✓ Verify Admin Middleware
 ✓ Slug Helper (Auto-generate URL-friendly slugs)
-✓ Raw-body HMAC-SHA256 verification for Courier and Delivery webhooks
+✓ Raw-body HMAC-SHA256 verification for Logistics shipment webhooks
 ✓ Atomic, ranked webhook status updates to ignore repeats and stale events
 
 ================================================================================
@@ -290,11 +294,10 @@ server/
 └── utils/
     └── asyncWrapper.js             - Async error wrapper
 
-Courier-system/                     - Courier API and staff parcel panel
-Delivery-system/                    - Delivery API, admin panel, and delivery-person page
+Logistics/                          - Separate Logistics project: client, main, pickup, and delivery apps
 docs/
 ├── docs.txt                        - This project reference
-└── fulfillment-flow.md             - Three-system order and delivery rules
+└── fulfillment-flow.md             - E-Store and Logistics integration rules
 
 client/
 ├── src/
@@ -515,7 +518,7 @@ Response: {
 }
 
 Manual shipped/delivered updates are only available before an order is sent to
-Courier. Online payment status is controlled by the payment provider. Use the
+Logistics. Online payment status is controlled by the payment provider. Use the
 cancel endpoint instead of setting orderStatus to cancelled.
 
 
@@ -640,15 +643,15 @@ Required environment variables (create .env file):
 - NODE_ENV                   (development | production)
 
 Fulfillment environment variables:
-- E-Store: COURIER_URL, COURIER_API_KEY, WEBHOOK_SECRET
-- Courier: MONGO_URI, PORT, JWT_SECRET, ESTORE_API_KEY, DELIVERY_URL,
-  DELIVERY_API_KEY, STAFF_LOGIN_ID, STAFF_PASSWORD, ESTORE_WEBHOOK_URL,
-  WEBHOOK_SECRET
-- Delivery: MONGO_URI, PORT, JWT_SECRET, COURIER_API_KEY,
-  ADMIN_LOGIN_ID, ADMIN_PASSWORD, ESTORE_WEBHOOK_URL, COURIER_WEBHOOK_URL
-- API keys must match between the systems that use them.
-- WEBHOOK_SECRET must be the same in E-Store, Courier, and Delivery.
-- See Delivery-system/.env.example for the Delivery service sample values.
+- E-Store: LOGISTICS_URL, LOGISTICS_CLIENT_KEY, LOGISTICS_WEBHOOK_SECRET,
+  LOGISTICS_SENDER_NAME, LOGISTICS_SENDER_PHONE, LOGISTICS_SENDER_ADDRESS,
+  LOGISTICS_SENDER_CITY, LOGISTICS_SENDER_POSTAL_CODE, LOGISTICS_SENDER_COUNTRY
+- Logistics: configure staff access, database, pickup/delivery service URLs,
+  client API keys, and webhook secrets in its own server environment.
+- Pickup and Delivery: configure each independent service's database,
+  authentication, and inter-service API keys in its own environment.
+- The E-Store client API key is configured on the Logistics client record.
+  That client's webhook secret must match E-Store's LOGISTICS_WEBHOOK_SECRET.
 
 ================================================================================
                             SECURITY FEATURES
@@ -662,7 +665,7 @@ Fulfillment environment variables:
 ✓ Secure cookie handling
 ✓ CORS configuration
 ✓ Error message sanitization
-✓ HMAC-SHA256 signed Courier and Delivery webhooks
+✓ HMAC-SHA256 signed Logistics shipment webhooks
 ✓ Raw-body signature checks with constant-time comparison
 ✓ Atomic status ranking ignores repeated and out-of-order webhooks
 

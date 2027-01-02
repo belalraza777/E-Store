@@ -115,6 +115,7 @@ describe('Logistics shipments page', () => {
 
     expect(within(card('ORD-CREATED')).getByRole('button', { name: 'Assign pickup boy' })).toBeInTheDocument()
     expect(within(card('ORD-CREATED')).getByRole('button', { name: 'Show pickup label' })).toBeInTheDocument()
+    expect(within(card('ORD-CREATED')).getByText(/Delivery code: DL-A1B2C3D4/)).toBeInTheDocument()
     expect(within(card('ORD-WAREHOUSE')).getByRole('button', { name: 'Pack and print delivery label' })).toBeInTheDocument()
     expect(within(card('ORD-PACKED')).getByRole('button', { name: 'Assign delivery boy' })).toBeInTheDocument()
     expect(within(card('ORD-FAILED')).getByRole('button', { name: 'Change delivery boy' })).toBeInTheDocument()
@@ -156,6 +157,16 @@ describe('Logistics shipments page', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('DL-AAAA1111')).toBeInTheDocument()
     expect(dialog.querySelector('svg')).not.toBeNull() // the QR picture
+  })
+
+  it('reprints the delivery label after a failed delivery attempt', async () => {
+    shipmentService.packShipment.mockResolvedValue({ deliveryCode: 'DL-AAAA1111' })
+    const user = setup(<Shipments />)
+    await screen.findByText('ORD-FAILED')
+    await user.click(within(card('ORD-FAILED')).getByRole('button', { name: 'Print delivery label' }))
+
+    expect(shipmentService.packShipment).toHaveBeenCalledWith('s4')
+    expect(within(await screen.findByRole('dialog')).getByText('DL-AAAA1111')).toBeInTheDocument()
   })
 
   it('receive at warehouse sends the typed pickup code', async () => {

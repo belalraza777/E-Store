@@ -18,8 +18,9 @@ the source of truth for shipment fulfillment and is stored in E-Store as
    order ID as the shipment reference, includes sender and receiver addresses,
    and sends the order total as COD amount for COD orders.
 3. Logistics creates one shipment per client reference and returns its
-   shipment ID, reference, pickup code, and current status. E-Store stores the
-   shipment ID and pickup code.
+   shipment ID, reference, pickup code, and current status. It also generates
+   a delivery code, which is not included in the client response. E-Store stores
+   the shipment ID and pickup code.
 4. Logistics reports shipment changes through signed webhooks. Its shipment
    lifecycle is `created`, `pickup_assigned`, `picked_up`, `at_warehouse`,
    `packed`, `delivery_assigned`, `out_for_delivery`, `failed`, `delivered`,
@@ -45,6 +46,13 @@ the source of truth for shipment fulfillment and is stored in E-Store as
 - The E-Store sender address is configured with `LOGISTICS_SENDER_*`
   environment variables. Receiver details come from the order shipping
   address and customer profile.
+- The authenticated Logistics staff shipment list displays both codes and
+  pickup/delivery assignment details. Staff can print the pickup label before
+  collection and the delivery label after packing, including reprints while
+  delivery is assigned or has failed.
+- Pickup and delivery boy APIs do not expose either code in shipment details.
+  Staff print the parcel labels; the boys scan or enter the printed code when
+  making status updates.
 
 ## Cancellation and administration
 

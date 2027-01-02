@@ -24,7 +24,7 @@ The app calls `/api/logistics`, `/api/pickup` and `/api/delivery`. Vite forwards
 ## First-time setup of E-Store
 
 1. Log in as Logistics staff, open **Clients**, create a client with E-Store's webhook URL (`https://<your-store>/webhooks/courier`).
-2. Copy the **API key** into E-Store as `COURIER_API_KEY` and the **webhook secret** as `LOGISTICS_WEBHOOK_SECRET`. They are shown only once. Restart E-Store.
+2. Copy the **API key** into E-Store as `LOGISTICS_CLIENT_KEY` and the **webhook secret** as `LOGISTICS_WEBHOOK_SECRET`. They are shown only once. Restart E-Store.
 
 ## Scripts
 
@@ -33,7 +33,7 @@ The app calls `/api/logistics`, `/api/pickup` and `/api/delivery`. Vite forwards
 | `npm run dev` | Development server |
 | `npm run build` | Production build into `dist/` |
 | `npm run lint` | Lint |
-| `npm test` | 29 component and API tests (no server needed) |
+| `npm test` | 30 component and API tests (no server needed) |
 
 ## Folder map
 
@@ -53,5 +53,7 @@ src/
 
 - **Camera scanning needs HTTPS** (or localhost). Typing the code always works.
 - The delivery server wants the delivery code on **every** step, so the boy's code box is on each parcel card and is sent with each button.
-- Boy screens never receive pickup or delivery codes. Only Logistics staff can see them (pickup code in the list, delivery code when packing).
+- Logistics creates both codes with the shipment. The staff shipment list shows the pickup and delivery codes alongside pickup and delivery assignment details.
+- Logistics staff can print a pickup label before collection and a delivery label after packing; delivery labels can be reprinted while assigned or after a failed attempt.
+- Pickup and delivery boy screens never receive the codes. Boys scan or type the codes from the printed parcel labels; delivery updates require the delivery code each time.
 - The Logistics dashboard counts come from the full shipment list, because the server does not paginate yet.
